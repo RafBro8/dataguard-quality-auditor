@@ -1,0 +1,5 @@
+order_item_id,order_id,sku,quantity,unit_price
+ITEM-1,ORD-1001,SKU-100,1,49.99
+ITEM-2,ORD-1002,SKU-200,1,199.00
+ITEM-3,ORD-1003,SKU-404,2,12.50
+ITEM-4,ORD-1004,SKU-100,1,49.99

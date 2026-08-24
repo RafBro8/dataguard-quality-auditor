@@ -11,9 +11,9 @@ def test_sample_ecommerce_audit_finds_expected_quality_issues() -> None:
     result = run_audit(ROOT / "rules" / "ecommerce.yml")
 
     assert result.failed
-    assert result.dataset_count == 4
-    assert result.rows_checked == 13
-    assert len(result.issues) == 11
+    assert result.dataset_count == 6
+    assert result.rows_checked == 20
+    assert len(result.issues) == 16
 
 
 def test_sample_ecommerce_audit_flags_duplicate_customer_id() -> None:
@@ -45,6 +45,28 @@ def test_sample_ecommerce_audit_flags_negative_values() -> None:
         issue.dataset == "products"
         and issue.rule == "min_value"
         and issue.actual_value == "-12.50"
+        for issue in result.issues
+    )
+
+
+def test_sample_ecommerce_audit_flags_order_total_reconciliation() -> None:
+    result = run_audit(ROOT / "rules" / "ecommerce.yml")
+
+    assert any(
+        issue.dataset == "orders"
+        and issue.rule == "order_total_matches_items"
+        and issue.actual_value == "-5.00"
+        for issue in result.issues
+    )
+
+
+def test_sample_ecommerce_audit_flags_paid_order_without_captured_payment() -> None:
+    result = run_audit(ROOT / "rules" / "ecommerce.yml")
+
+    assert any(
+        issue.dataset == "orders"
+        and issue.rule == "paid_orders_have_captured_payment"
+        and issue.actual_value == "ORD-1002"
         for issue in result.issues
     )
     assert any(

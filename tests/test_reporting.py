@@ -15,12 +15,12 @@ def test_report_dict_contains_summary_and_breakdowns() -> None:
     report = to_report_dict(result)
 
     assert report["status"] == "FAILED"
-    assert report["qualityScore"] == 15.38
-    assert report["datasetCount"] == 4
-    assert report["rowsChecked"] == 13
-    assert report["issueCount"] == 11
-    assert report["severityCounts"] == {"CRITICAL": 3, "HIGH": 8}
-    assert report["datasetIssueCounts"]["orders"] == 4
+    assert report["qualityScore"] == 20.0
+    assert report["datasetCount"] == 6
+    assert report["rowsChecked"] == 20
+    assert report["issueCount"] == 16
+    assert report["severityCounts"] == {"CRITICAL": 8, "HIGH": 8}
+    assert report["datasetIssueCounts"]["orders"] == 7
 
 
 def test_write_reports_creates_json_and_html_files(tmp_path: Path) -> None:
@@ -35,7 +35,7 @@ def test_write_reports_creates_json_and_html_files(tmp_path: Path) -> None:
     html = html_path.read_text(encoding="utf-8")
 
     assert report["status"] == "FAILED"
-    assert report["issueCount"] == 11
+    assert report["issueCount"] == 16
     assert "DataGuard Quality Auditor" in html
     assert "Quality score" in html
     assert "CUST-999" in html

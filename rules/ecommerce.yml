@@ -66,6 +66,73 @@ datasets:
         references:
           dataset: customers
           field: customer_id
+    row_rules:
+      - name: cancelled_orders_must_not_have_positive_total
+        when:
+          field: status
+          equals: CANCELLED
+        field: order_total
+        must_equal: 0
+
+  order_items:
+    source: data/order_items.csv
+    primary_key: order_item_id
+    required_columns:
+      - order_item_id
+      - order_id
+      - sku
+      - quantity
+      - unit_price
+    fields:
+      order_id:
+        required: true
+      sku:
+        required: true
+      quantity:
+        type: decimal
+        min: 1
+      unit_price:
+        type: decimal
+        min: 0
+    relationships:
+      - field: order_id
+        references:
+          dataset: orders
+          field: order_id
+      - field: sku
+        references:
+          dataset: products
+          field: sku
+
+  payments:
+    source: data/payments.csv
+    primary_key: payment_id
+    required_columns:
+      - payment_id
+      - order_id
+      - status
+      - amount
+      - paid_at
+    fields:
+      order_id:
+        required: true
+      status:
+        allowed_values:
+          - AUTHORIZED
+          - CAPTURED
+          - FAILED
+          - REFUNDED
+      amount:
+        type: decimal
+        min: 0
+      paid_at:
+        type: date
+        not_future: true
+    relationships:
+      - field: order_id
+        references:
+          dataset: orders
+          field: order_id
 
   shipments:
     source: data/shipments.csv
@@ -89,3 +156,27 @@ datasets:
         references:
           dataset: orders
           field: order_id
+
+reconciliation_rules:
+  - name: order_total_matches_items
+    dataset: orders
+    key: order_id
+    field: order_total
+    equals_sum:
+      dataset: order_items
+      key: order_id
+      expression: quantity * unit_price
+
+  - name: paid_orders_have_captured_payment
+    dataset: orders
+    key: order_id
+    when:
+      field: status
+      in:
+        - PAID
+        - SHIPPED
+    requires_match:
+      dataset: payments
+      key: order_id
+      field: status
+      equals: CAPTURED

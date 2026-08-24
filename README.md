@@ -6,9 +6,9 @@ DataGuard is a Python data quality validation tool that catches schema drift, in
 
 This project demonstrates SDET-style validation outside traditional UI/API testing. It treats business data like a testable contract and produces repeatable pass/fail results that can run locally or in CI.
 
-## Stage 2 Scope
+## Stage 3 Scope
 
-Stage 2 adds reporting to the Python validation foundation:
+Stage 3 adds cross-field and reconciliation business rules:
 
 - CLI command for running validations
 - YAML rules file for expected data contracts
@@ -19,6 +19,9 @@ Stage 2 adds reporting to the Python validation foundation:
 - JSON report output for automation and CI consumers
 - HTML report output for human review
 - Quality score and issue breakdown by severity, dataset, and rule
+- Cross-field rules for conditional business expectations
+- Reconciliation rules that compare order totals against item totals
+- Payment consistency checks for paid or shipped orders
 
 ## Example
 
@@ -33,10 +36,10 @@ Expected output:
 ```text
 DataGuard Quality Audit
 Status: FAILED
-Datasets checked: 4
-Rows checked: 13
-Issues found: 11
-Quality score: 15.38%
+Datasets checked: 6
+Rows checked: 20
+Issues found: 16
+Quality score: 20.00%
 ```
 
 The sample data intentionally includes bad records so the first project stage can demonstrate meaningful failures.
