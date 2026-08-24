@@ -1,0 +1,91 @@
+datasets:
+  customers:
+    source: data/customers.csv
+    primary_key: customer_id
+    required_columns:
+      - customer_id
+      - email
+      - status
+      - created_at
+    fields:
+      email:
+        required: true
+      status:
+        required: true
+        allowed_values:
+          - ACTIVE
+          - INACTIVE
+      created_at:
+        type: date
+        not_future: true
+
+  products:
+    source: data/products.csv
+    primary_key: sku
+    required_columns:
+      - sku
+      - name
+      - price
+      - active
+    fields:
+      price:
+        type: decimal
+        min: 0
+      active:
+        allowed_values:
+          - "true"
+          - "false"
+
+  orders:
+    source: data/orders.csv
+    primary_key: order_id
+    required_columns:
+      - order_id
+      - customer_id
+      - status
+      - order_total
+      - order_date
+    fields:
+      customer_id:
+        required: true
+      status:
+        allowed_values:
+          - PENDING
+          - PAID
+          - SHIPPED
+          - CANCELLED
+          - REFUNDED
+      order_total:
+        type: decimal
+        min: 0
+      order_date:
+        type: date
+        not_future: true
+    relationships:
+      - field: customer_id
+        references:
+          dataset: customers
+          field: customer_id
+
+  shipments:
+    source: data/shipments.csv
+    primary_key: shipment_id
+    required_columns:
+      - shipment_id
+      - order_id
+      - carrier
+      - tracking_number
+      - shipped_at
+    fields:
+      order_id:
+        required: true
+      tracking_number:
+        required: true
+      shipped_at:
+        type: date
+        not_future: true
+    relationships:
+      - field: order_id
+        references:
+          dataset: orders
+          field: order_id

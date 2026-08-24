@@ -1,0 +1,5 @@
+customer_id,email,status,created_at
+CUST-001,ava@example.com,ACTIVE,2026-01-12
+CUST-002,liam@example.com,ACTIVE,2026-02-03
+CUST-003,,ACTIVE,2026-02-17
+CUST-003,mia@example.com,UNKNOWN,2035-01-01
