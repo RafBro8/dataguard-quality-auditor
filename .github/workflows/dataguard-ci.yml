@@ -38,6 +38,16 @@ jobs:
       - name: Enforce data quality gate
         run: dataguard validate --config rules/ecommerce.yml --fail-under 20
 
+      - name: Build Docker image
+        run: docker build -t dataguard-quality-auditor .
+
+      - name: Smoke test Docker image
+        run: |
+          docker run --rm \
+            -v "$PWD/reports/docker:/app/reports/docker" \
+            dataguard-quality-auditor \
+            validate --config rules/ecommerce.yml --report-dir reports/docker --allow-issues
+
       - name: Upload audit reports
         if: always()
         uses: actions/upload-artifact@v4

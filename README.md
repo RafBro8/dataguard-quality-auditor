@@ -6,9 +6,9 @@ DataGuard is a Python data quality validation tool that catches schema drift, in
 
 This project demonstrates SDET-style validation outside traditional UI/API testing. It treats business data like a testable contract and produces repeatable pass/fail results that can run locally or in CI.
 
-## Stage 4 Scope
+## Stage 5 Scope
 
-Stage 4 adds CI quality-gate behavior:
+Stage 5 adds Docker packaging:
 
 - CLI command for running validations
 - YAML rules file for expected data contracts
@@ -25,6 +25,8 @@ Stage 4 adds CI quality-gate behavior:
 - Configurable `--fail-under` quality threshold
 - `--allow-issues` mode for generating demo reports without failing the command
 - GitHub Actions workflow for tests, lint, reports, and data quality gate enforcement
+- Dockerfile for running audits without local Python setup
+- Docker smoke test in CI
 
 ## Example
 
@@ -105,6 +107,37 @@ Generate reports without failing the shell on intentional demo issues:
 dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues
 ```
 
+## Docker
+
+Build the image:
+
+```bash
+docker build -t dataguard-quality-auditor .
+```
+
+Run the default audit and generate reports inside the container:
+
+```bash
+docker run --rm dataguard-quality-auditor
+```
+
+Generate reports into the local `reports/docker` folder:
+
+```bash
+mkdir -p reports/docker
+
+docker run --rm \
+  -v "$PWD/reports/docker:/app/reports/docker" \
+  dataguard-quality-auditor \
+  validate --config rules/ecommerce.yml --report-dir reports/docker --allow-issues
+```
+
+Run a containerized quality gate:
+
+```bash
+docker run --rm dataguard-quality-auditor validate --config rules/ecommerce.yml --fail-under 20
+```
+
 ## Continuous Integration
 
 GitHub Actions validates the project on pushes and pull requests to `main`.
@@ -116,6 +149,8 @@ The CI workflow runs:
 - `ruff check .`
 - `dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues`
 - `dataguard validate --config rules/ecommerce.yml --fail-under 20`
+- `docker build -t dataguard-quality-auditor .`
+- container smoke test with report generation
 
 The sample data intentionally contains quality issues, but the threshold is set to the current sample score so CI stays green while still demonstrating how a stricter threshold would block a pipeline. The generated JSON and HTML reports are uploaded as workflow artifacts.
 
