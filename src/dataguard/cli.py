@@ -26,6 +26,16 @@ def main() -> int:
         type=Path,
         help="Optional directory where JSON and HTML reports should be written.",
     )
+    validate_parser.add_argument(
+        "--fail-under",
+        type=float,
+        help="Fail when the audit quality score is lower than this percentage.",
+    )
+    validate_parser.add_argument(
+        "--allow-issues",
+        action="store_true",
+        help="Return success even when issues are found. Useful for demo report generation.",
+    )
 
     args = parser.parse_args()
 
@@ -37,7 +47,7 @@ def main() -> int:
             print()
             print(f"JSON report: {json_path}")
             print(f"HTML report: {html_path}")
-        return 1 if result.failed else 0
+        return exit_code_for(result, fail_under=args.fail_under, allow_issues=args.allow_issues)
 
     parser.error(f"Unknown command: {args.command}")
     return 2
@@ -64,6 +74,20 @@ def print_result(result: AuditResult) -> None:
                 location += f" field '{issue.field}'"
 
             print(f"- [{issue.severity}] {location}: {issue.message}")
+
+
+def exit_code_for(
+    result: AuditResult,
+    fail_under: float | None = None,
+    allow_issues: bool = False,
+) -> int:
+    if fail_under is not None:
+        return 1 if result.quality_score < fail_under else 0
+
+    if result.failed and not allow_issues:
+        return 1
+
+    return 0
 
 
 if __name__ == "__main__":

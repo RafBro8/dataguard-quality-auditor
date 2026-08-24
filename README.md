@@ -6,9 +6,9 @@ DataGuard is a Python data quality validation tool that catches schema drift, in
 
 This project demonstrates SDET-style validation outside traditional UI/API testing. It treats business data like a testable contract and produces repeatable pass/fail results that can run locally or in CI.
 
-## Stage 3 Scope
+## Stage 4 Scope
 
-Stage 3 adds cross-field and reconciliation business rules:
+Stage 4 adds CI quality-gate behavior:
 
 - CLI command for running validations
 - YAML rules file for expected data contracts
@@ -22,6 +22,9 @@ Stage 3 adds cross-field and reconciliation business rules:
 - Cross-field rules for conditional business expectations
 - Reconciliation rules that compare order totals against item totals
 - Payment consistency checks for paid or shipped orders
+- Configurable `--fail-under` quality threshold
+- `--allow-issues` mode for generating demo reports without failing the command
+- GitHub Actions workflow for tests, lint, reports, and data quality gate enforcement
 
 ## Example
 
@@ -89,6 +92,32 @@ The command writes:
 reports/latest/audit-report.json
 reports/latest/audit-report.html
 ```
+
+Run a CI-style quality gate:
+
+```bash
+dataguard validate --config rules/ecommerce.yml --fail-under 20
+```
+
+Generate reports without failing the shell on intentional demo issues:
+
+```bash
+dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues
+```
+
+## Continuous Integration
+
+GitHub Actions validates the project on pushes and pull requests to `main`.
+
+The CI workflow runs:
+
+- `pip install -e ".[dev]"`
+- `pytest`
+- `ruff check .`
+- `dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues`
+- `dataguard validate --config rules/ecommerce.yml --fail-under 20`
+
+The sample data intentionally contains quality issues, but the threshold is set to the current sample score so CI stays green while still demonstrating how a stricter threshold would block a pipeline. The generated JSON and HTML reports are uploaded as workflow artifacts.
 
 ## Planned Stages
 
