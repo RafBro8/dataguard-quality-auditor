@@ -31,6 +31,18 @@ class AuditResult:
     def failed(self) -> bool:
         return bool(self.issues)
 
+    @property
+    def quality_score(self) -> float:
+        if self.rows_checked == 0:
+            return 100.0
+
+        score = 100 - ((len(self.issues) / self.rows_checked) * 100)
+        return max(round(score, 2), 0.0)
+
+    @property
+    def status(self) -> str:
+        return "FAILED" if self.failed else "PASSED"
+
 
 @dataclass(frozen=True)
 class LoadedDataset:

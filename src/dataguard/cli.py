@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from dataguard.engine import AuditResult, run_audit
+from dataguard.reporting import write_reports
 
 
 def main() -> int:
@@ -20,12 +21,22 @@ def main() -> int:
         type=Path,
         help="Path to a DataGuard YAML rules file.",
     )
+    validate_parser.add_argument(
+        "--report-dir",
+        type=Path,
+        help="Optional directory where JSON and HTML reports should be written.",
+    )
 
     args = parser.parse_args()
 
     if args.command == "validate":
         result = run_audit(args.config)
         print_result(result)
+        if args.report_dir:
+            json_path, html_path = write_reports(result, args.report_dir)
+            print()
+            print(f"JSON report: {json_path}")
+            print(f"HTML report: {html_path}")
         return 1 if result.failed else 0
 
     parser.error(f"Unknown command: {args.command}")
@@ -40,6 +51,7 @@ def print_result(result: AuditResult) -> None:
     print(f"Datasets checked: {result.dataset_count}")
     print(f"Rows checked: {result.rows_checked}")
     print(f"Issues found: {len(result.issues)}")
+    print(f"Quality score: {result.quality_score:.2f}%")
 
     if result.issues:
         print()
