@@ -38,6 +38,9 @@ jobs:
       - name: Enforce data quality gate
         run: dataguard validate --config rules/ecommerce.yml --fail-under 20
 
+      - name: Validate clean ecommerce sample
+        run: dataguard validate --config rules/ecommerce-clean.yml --fail-under 100
+
       - name: Build Docker image
         run: docker build -t dataguard-quality-auditor .
 

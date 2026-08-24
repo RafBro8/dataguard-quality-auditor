@@ -6,9 +6,9 @@ DataGuard is a Python data quality validation tool that catches schema drift, in
 
 This project demonstrates SDET-style validation outside traditional UI/API testing. It treats business data like a testable contract and produces repeatable pass/fail results that can run locally or in CI.
 
-## Stage 5 Scope
+## Stage 6 Scope
 
-Stage 5 adds Docker packaging:
+Stage 6 adds passing and failing portfolio scenarios:
 
 - CLI command for running validations
 - YAML rules file for expected data contracts
@@ -27,6 +27,9 @@ Stage 5 adds Docker packaging:
 - GitHub Actions workflow for tests, lint, reports, and data quality gate enforcement
 - Dockerfile for running audits without local Python setup
 - Docker smoke test in CI
+- Intentionally failing ecommerce data scenario for audit/report demos
+- Clean ecommerce data scenario that passes with a 100% quality score
+- CI validation for both failing demo data and clean trusted data
 
 ## Example
 
@@ -48,6 +51,23 @@ Quality score: 20.00%
 ```
 
 The sample data intentionally includes bad records so the first project stage can demonstrate meaningful failures.
+
+Run the clean sample audit:
+
+```bash
+dataguard validate --config rules/ecommerce-clean.yml --fail-under 100
+```
+
+Expected output:
+
+```text
+DataGuard Quality Audit
+Status: PASSED
+Datasets checked: 6
+Rows checked: 14
+Issues found: 0
+Quality score: 100.00%
+```
 
 ## Local Development
 
@@ -149,6 +169,7 @@ The CI workflow runs:
 - `ruff check .`
 - `dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues`
 - `dataguard validate --config rules/ecommerce.yml --fail-under 20`
+- `dataguard validate --config rules/ecommerce-clean.yml --fail-under 100`
 - `docker build -t dataguard-quality-auditor .`
 - container smoke test with report generation
 
@@ -163,3 +184,4 @@ The sample data intentionally contains quality issues, but the threshold is set 
 | 3 | Rule expansion | Cross-field business rules and reconciliation checks |
 | 4 | CI quality gate | GitHub Actions workflow and fail-under threshold |
 | 5 | Docker packaging | Containerized validation runner |
+| 6 | Portfolio scenarios | Passing and failing ecommerce audit scenarios |

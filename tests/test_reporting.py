@@ -39,3 +39,17 @@ def test_write_reports_creates_json_and_html_files(tmp_path: Path) -> None:
     assert "DataGuard Quality Auditor" in html
     assert "Quality score" in html
     assert "CUST-999" in html
+
+
+def test_clean_report_shows_passed_status(tmp_path: Path) -> None:
+    result = run_audit(ROOT / "rules" / "ecommerce-clean.yml")
+
+    json_path, html_path = write_reports(result, tmp_path)
+
+    report = json.loads(json_path.read_text(encoding="utf-8"))
+    html = html_path.read_text(encoding="utf-8")
+
+    assert report["status"] == "PASSED"
+    assert report["qualityScore"] == 100.0
+    assert report["issueCount"] == 0
+    assert "Audit status: PASSED" in html

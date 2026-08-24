@@ -1,0 +1,2 @@
+shipment_id,order_id,carrier,tracking_number,shipped_at
+SHIP-9001,ORD-1002,UPS,1Z999,2026-03-03

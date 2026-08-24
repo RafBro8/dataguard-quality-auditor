@@ -16,6 +16,17 @@ def test_sample_ecommerce_audit_finds_expected_quality_issues() -> None:
     assert len(result.issues) == 16
 
 
+def test_clean_ecommerce_audit_passes_without_quality_issues() -> None:
+    result = run_audit(ROOT / "rules" / "ecommerce-clean.yml")
+
+    assert not result.failed
+    assert result.status == "PASSED"
+    assert result.dataset_count == 6
+    assert result.rows_checked == 14
+    assert result.quality_score == 100.0
+    assert result.issues == []
+
+
 def test_sample_ecommerce_audit_flags_duplicate_customer_id() -> None:
     result = run_audit(ROOT / "rules" / "ecommerce.yml")
 

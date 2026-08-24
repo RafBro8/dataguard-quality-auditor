@@ -1,0 +1,4 @@
+sku,name,price,active
+SKU-100,Checkout API Starter Kit,49.99,true
+SKU-200,Quality Dashboard License,199.00,true
+SKU-300,Data Quality Playbook,29.50,true
