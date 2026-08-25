@@ -1,0 +1,176 @@
+{
+  "generatedAt": "2026-08-24T21:46:28.139510+00:00",
+  "status": "FAILED",
+  "qualityScore": 20.0,
+  "datasetCount": 6,
+  "rowsChecked": 20,
+  "issueCount": 16,
+  "severityCounts": {
+    "CRITICAL": 8,
+    "HIGH": 8
+  },
+  "datasetIssueCounts": {
+    "customers": 4,
+    "order_items": 1,
+    "orders": 7,
+    "payments": 1,
+    "products": 1,
+    "shipments": 2
+  },
+  "ruleIssueCounts": {
+    "allowed_values": 2,
+    "min_value": 2,
+    "not_future": 2,
+    "order_total_matches_items": 1,
+    "paid_orders_have_captured_payment": 2,
+    "primary_key_unique": 1,
+    "relationship_exists": 4,
+    "required_value": 2
+  },
+  "issues": [
+    {
+      "dataset": "customers",
+      "rule": "primary_key_unique",
+      "message": "Duplicate primary key 'CUST-003' also appears on row 4.",
+      "severity": "CRITICAL",
+      "row_number": 5,
+      "field": "customer_id",
+      "actual_value": "CUST-003"
+    },
+    {
+      "dataset": "customers",
+      "rule": "required_value",
+      "message": "Field 'email' is required.",
+      "severity": "HIGH",
+      "row_number": 4,
+      "field": "email",
+      "actual_value": null
+    },
+    {
+      "dataset": "customers",
+      "rule": "allowed_values",
+      "message": "Value 'UNKNOWN' is not allowed. Expected one of: ACTIVE, INACTIVE.",
+      "severity": "HIGH",
+      "row_number": 5,
+      "field": "status",
+      "actual_value": "UNKNOWN"
+    },
+    {
+      "dataset": "customers",
+      "rule": "not_future",
+      "message": "Date '2035-01-01' cannot be in the future.",
+      "severity": "HIGH",
+      "row_number": 5,
+      "field": "created_at",
+      "actual_value": "2035-01-01"
+    },
+    {
+      "dataset": "products",
+      "rule": "min_value",
+      "message": "Value '-12.50' must be greater than or equal to 0.",
+      "severity": "HIGH",
+      "row_number": 4,
+      "field": "price",
+      "actual_value": "-12.50"
+    },
+    {
+      "dataset": "orders",
+      "rule": "allowed_values",
+      "message": "Value 'DONE' is not allowed. Expected one of: CANCELLED, PAID, PENDING, REFUNDED, SHIPPED.",
+      "severity": "HIGH",
+      "row_number": 4,
+      "field": "status",
+      "actual_value": "DONE"
+    },
+    {
+      "dataset": "orders",
+      "rule": "min_value",
+      "message": "Value '-5.00' must be greater than or equal to 0.",
+      "severity": "HIGH",
+      "row_number": 5,
+      "field": "order_total",
+      "actual_value": "-5.00"
+    },
+    {
+      "dataset": "orders",
+      "rule": "not_future",
+      "message": "Date '2035-02-01' cannot be in the future.",
+      "severity": "HIGH",
+      "row_number": 5,
+      "field": "order_date",
+      "actual_value": "2035-02-01"
+    },
+    {
+      "dataset": "shipments",
+      "rule": "required_value",
+      "message": "Field 'tracking_number' is required.",
+      "severity": "HIGH",
+      "row_number": 3,
+      "field": "tracking_number",
+      "actual_value": null
+    },
+    {
+      "dataset": "orders",
+      "rule": "relationship_exists",
+      "message": "Value 'CUST-999' does not exist in customers.customer_id.",
+      "severity": "CRITICAL",
+      "row_number": 3,
+      "field": "customer_id",
+      "actual_value": "CUST-999"
+    },
+    {
+      "dataset": "order_items",
+      "rule": "relationship_exists",
+      "message": "Value 'SKU-404' does not exist in products.sku.",
+      "severity": "CRITICAL",
+      "row_number": 4,
+      "field": "sku",
+      "actual_value": "SKU-404"
+    },
+    {
+      "dataset": "payments",
+      "rule": "relationship_exists",
+      "message": "Value 'ORD-404' does not exist in orders.order_id.",
+      "severity": "CRITICAL",
+      "row_number": 4,
+      "field": "order_id",
+      "actual_value": "ORD-404"
+    },
+    {
+      "dataset": "shipments",
+      "rule": "relationship_exists",
+      "message": "Value 'ORD-404' does not exist in orders.order_id.",
+      "severity": "CRITICAL",
+      "row_number": 3,
+      "field": "order_id",
+      "actual_value": "ORD-404"
+    },
+    {
+      "dataset": "orders",
+      "rule": "order_total_matches_items",
+      "message": "Expected order_total to equal 49.99 based on order_items.quantity * unit_price.",
+      "severity": "CRITICAL",
+      "row_number": 5,
+      "field": "order_total",
+      "actual_value": "-5.00"
+    },
+    {
+      "dataset": "orders",
+      "rule": "paid_orders_have_captured_payment",
+      "message": "Expected matching payments record with status=CAPTURED.",
+      "severity": "CRITICAL",
+      "row_number": 3,
+      "field": "order_id",
+      "actual_value": "ORD-1002"
+    },
+    {
+      "dataset": "orders",
+      "rule": "paid_orders_have_captured_payment",
+      "message": "Expected matching payments record with status=CAPTURED.",
+      "severity": "CRITICAL",
+      "row_number": 5,
+      "field": "order_id",
+      "actual_value": "ORD-1004"
+    }
+  ]
+}

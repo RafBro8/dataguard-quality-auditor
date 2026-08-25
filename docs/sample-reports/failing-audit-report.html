@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DataGuard Quality Audit</title>
+  <style>
+    :root {
+      color: #14212b;
+      background: #f5f7f8;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body { margin: 0; }
+    main { max-width: 1160px; margin: 0 auto; padding: 40px 24px; }
+    .eyebrow { color: #60717f; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 8px 0 12px; font-size: 42px; line-height: 1.05; }
+    p { color: #425466; }
+    .hero, .card, table { background: #fff; border: 1px solid #d8e2e7; border-radius: 8px; box-shadow: 0 20px 50px rgba(35, 55, 70, .08); }
+    .hero { display: grid; grid-template-columns: 1fr 280px; gap: 24px; padding: 28px; margin-bottom: 24px; }
+    .score { border-radius: 8px; padding: 24px; color: #fff; background: #14636d; }
+    .score.failed { background: #8f1d1d; }
+    .score.passed { background: #14733f; }
+    .score strong { display: block; font-size: 42px; margin-top: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .card { padding: 20px; }
+    .card strong { display: block; font-size: 28px; margin-top: 8px; }
+    .section { margin-top: 28px; }
+    table { width: 100%; border-collapse: collapse; overflow: hidden; }
+    th, td { border-bottom: 1px solid #e6edf0; padding: 14px; text-align: left; vertical-align: top; }
+    th { background: #eef4f6; color: #334b5c; font-size: 13px; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    .badge { border-radius: 999px; display: inline-block; font-size: 12px; font-weight: 800; padding: 5px 9px; }
+    .critical { background: #ffe1e1; color: #8f1d1d; }
+    .high { background: #fff0d1; color: #8a5200; }
+    @media (max-width: 850px) {
+      .hero, .grid { grid-template-columns: 1fr; }
+      h1 { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <div>
+        <div class="eyebrow">DataGuard Quality Auditor</div>
+        <h1>Audit status: FAILED</h1>
+        <p>Automated validation checked ecommerce customer, product, order, and shipment data for schema and business-rule issues.</p>
+      </div>
+      <div class="score failed">
+        <span>Quality score</span>
+        <strong>20.00%</strong>
+        <span>16 issue(s) found</span>
+      </div>
+    </section>
+
+    <section class="grid" aria-label="Audit summary">
+      <article class="card"><span>Datasets</span><strong>6</strong></article>
+      <article class="card"><span>Rows Checked</span><strong>20</strong></article>
+      <article class="card"><span>Critical</span><strong>8</strong></article>
+      <article class="card"><span>High</span><strong>8</strong></article>
+    </section>
+
+    <section class="section">
+      <div class="eyebrow">Dataset Breakdown</div>
+      <table>
+        <thead><tr><th>Dataset</th><th>Issues</th></tr></thead>
+        <tbody>
+          <tr><td>customers</td><td>4</td></tr>
+<tr><td>order_items</td><td>1</td></tr>
+<tr><td>orders</td><td>7</td></tr>
+<tr><td>payments</td><td>1</td></tr>
+<tr><td>products</td><td>1</td></tr>
+<tr><td>shipments</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <div class="eyebrow">Issue Details</div>
+      <table>
+        <thead>
+          <tr><th>Severity</th><th>Dataset</th><th>Row</th><th>Field</th><th>Rule</th><th>Message</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="badge critical">CRITICAL</span></td><td>customers</td><td>5</td><td>customer_id</td><td>primary_key_unique</td><td>Duplicate primary key &#x27;CUST-003&#x27; also appears on row 4.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>customers</td><td>4</td><td>email</td><td>required_value</td><td>Field &#x27;email&#x27; is required.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>customers</td><td>5</td><td>status</td><td>allowed_values</td><td>Value &#x27;UNKNOWN&#x27; is not allowed. Expected one of: ACTIVE, INACTIVE.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>customers</td><td>5</td><td>created_at</td><td>not_future</td><td>Date &#x27;2035-01-01&#x27; cannot be in the future.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>products</td><td>4</td><td>price</td><td>min_value</td><td>Value &#x27;-12.50&#x27; must be greater than or equal to 0.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>orders</td><td>4</td><td>status</td><td>allowed_values</td><td>Value &#x27;DONE&#x27; is not allowed. Expected one of: CANCELLED, PAID, PENDING, REFUNDED, SHIPPED.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>orders</td><td>5</td><td>order_total</td><td>min_value</td><td>Value &#x27;-5.00&#x27; must be greater than or equal to 0.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>orders</td><td>5</td><td>order_date</td><td>not_future</td><td>Date &#x27;2035-02-01&#x27; cannot be in the future.</td></tr>
+<tr><td><span class="badge high">HIGH</span></td><td>shipments</td><td>3</td><td>tracking_number</td><td>required_value</td><td>Field &#x27;tracking_number&#x27; is required.</td></tr>
+<tr><td><span class="badge critical">CRITICAL</span></td><td>orders</td><td>3</td><td>customer_id</td><td>relationship_exists</td><td>Value &#x27;CUST-999&#x27; does not exist in customers.customer_id.</td></tr>
+<tr><td><span class="badge critical">CRITICAL</span></td><td>order_items</td><td>4</td><td>sku</td><td>relationship_exists</td><td>Value &#x27;SKU-404&#x27; does not exist in products.sku.</td></tr>
+<tr><td><span class="badge critical">CRITICAL</span></td><td>payments</td><td>4</td><td>order_id</td><td>relationship_exists</td><td>Value &#x27;ORD-404&#x27; does not exist in orders.order_id.</td></tr>
+<tr><td><span class="badge critical">CRITICAL</span></td><td>shipments</td><td>3</td><td>order_id</td><td>relationship_exists</td><td>Value &#x27;ORD-404&#x27; does not exist in orders.order_id.</td></tr>
+<tr><td><span class="badge critical">CRITICAL</span></td><td>orders</td><td>5</td><td>order_total</td><td>order_total_matches_items</td><td>Expected order_total to equal 49.99 based on order_items.quantity * unit_price.</td></tr>
+<tr><td><span class="badge critical">CRITICAL</span></td><td>orders</td><td>3</td><td>order_id</td><td>paid_orders_have_captured_payment</td><td>Expected matching payments record with status=CAPTURED.</td></tr>
+<tr><td><span class="badge critical">CRITICAL</span></td><td>orders</td><td>5</td><td>order_id</td><td>paid_orders_have_captured_payment</td><td>Expected matching payments record with status=CAPTURED.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

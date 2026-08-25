@@ -1,5 +1,11 @@
 # DataGuard Quality Auditor
 
+[![DataGuard CI](https://github.com/RafBro8/dataguard-quality-auditor/actions/workflows/dataguard-ci.yml/badge.svg)](https://github.com/RafBro8/dataguard-quality-auditor/actions/workflows/dataguard-ci.yml)
+![Python](https://img.shields.io/badge/python-3.12%2B-3776AB)
+![pytest](https://img.shields.io/badge/tests-pytest-0A7B83)
+![Docker](https://img.shields.io/badge/docker-ready-2496ED)
+![Quality Gate](https://img.shields.io/badge/data_quality-gated-14636D)
+
 DataGuard is a Python data quality validation tool that catches schema drift, invalid business records, duplicates, broken relationships, and CI-blocking data issues before bad data reaches reports or production systems.
 
 ## Quick Demo
@@ -22,6 +28,11 @@ Open the generated HTML report:
 reports/latest/audit-report.html
 ```
 
+Review committed sample reports without running the tool:
+
+- [Sample HTML audit report](docs/sample-reports/failing-audit-report.html)
+- [Sample JSON audit report](docs/sample-reports/failing-audit-report.json)
+
 ## What This Proves
 
 - Python automation for data quality and SDET workflows
@@ -35,9 +46,9 @@ reports/latest/audit-report.html
 
 This project demonstrates SDET-style validation outside traditional UI/API testing. It treats business data like a testable contract and produces repeatable pass/fail results that can run locally or in CI.
 
-## Stage 7 Scope
+## Stage 8 Scope
 
-Stage 7 packages the project for portfolio review:
+Stage 8 adds final presentation polish:
 
 - CLI command for running validations
 - YAML rules file for expected data contracts
@@ -61,11 +72,15 @@ Stage 7 packages the project for portfolio review:
 - CI validation for both failing demo data and clean trusted data
 - Portfolio walkthrough for recruiters, employers, and freelance clients
 - Architecture notes explaining how the validation flow is structured
+- README badges for CI, Python, pytest, Docker, and data quality gate positioning
+- Committed sample JSON and HTML audit reports for quick reviewer inspection
 
 ## Documentation
 
 - [Portfolio walkthrough](docs/portfolio-walkthrough.md)
 - [Architecture notes](docs/architecture.md)
+- [Sample HTML audit report](docs/sample-reports/failing-audit-report.html)
+- [Sample JSON audit report](docs/sample-reports/failing-audit-report.json)
 
 ## Example
 
@@ -222,3 +237,4 @@ The sample data intentionally contains quality issues, but the threshold is set 
 | 5 | Docker packaging | Containerized validation runner |
 | 6 | Portfolio scenarios | Passing and failing ecommerce audit scenarios |
 | 7 | Portfolio polish | Demo walkthrough, architecture notes, and review guidance |
+| 8 | Presentation polish | README badges and committed sample audit reports |
