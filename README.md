@@ -8,27 +8,44 @@
 
 DataGuard is a Python data quality validation tool that catches schema drift, invalid business records, duplicates, broken relationships, and CI-blocking data issues before bad data reaches reports or production systems.
 
+![DataGuard HTML audit report screenshot](docs/images/failing-audit-report.png)
+
 ## Quick Demo
 
-Run the intentionally failing audit and generate reviewable reports:
+1. Install locally:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+2. Run tests and lint:
+
+```bash
+pytest
+ruff check .
+```
+
+3. Run the intentionally failing audit and generate reviewable reports:
 
 ```bash
 dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues
 ```
 
-Run the clean audit that passes a strict quality gate:
+4. Run the clean audit that passes a strict quality gate:
 
 ```bash
 dataguard validate --config rules/ecommerce-clean.yml --fail-under 100
 ```
 
-Open the generated HTML report:
+5. Open the generated HTML report:
 
 ```text
 reports/latest/audit-report.html
 ```
 
-Review committed sample reports without running the tool:
+Or review committed sample reports without running the tool:
 
 - [Sample HTML audit report](docs/sample-reports/failing-audit-report.html)
 - [Sample JSON audit report](docs/sample-reports/failing-audit-report.json)
@@ -46,9 +63,9 @@ Review committed sample reports without running the tool:
 
 This project demonstrates SDET-style validation outside traditional UI/API testing. It treats business data like a testable contract and produces repeatable pass/fail results that can run locally or in CI.
 
-## Stage 8 Scope
+## Stage 9 Scope
 
-Stage 8 adds final presentation polish:
+Stage 9 adds final portfolio presentation polish:
 
 - CLI command for running validations
 - YAML rules file for expected data contracts
@@ -74,9 +91,12 @@ Stage 8 adds final presentation polish:
 - Architecture notes explaining how the validation flow is structured
 - README badges for CI, Python, pytest, Docker, and data quality gate positioning
 - Committed sample JSON and HTML audit reports for quick reviewer inspection
+- HTML report screenshot embedded in the README
+- Reusable portfolio blurb for GitHub profile, resume, Contra, and interviews
 
 ## Documentation
 
+- [Portfolio blurb](docs/portfolio-blurb.md)
 - [Portfolio walkthrough](docs/portfolio-walkthrough.md)
 - [Architecture notes](docs/architecture.md)
 - [Sample HTML audit report](docs/sample-reports/failing-audit-report.html)
@@ -238,3 +258,4 @@ The sample data intentionally contains quality issues, but the threshold is set 
 | 6 | Portfolio scenarios | Passing and failing ecommerce audit scenarios |
 | 7 | Portfolio polish | Demo walkthrough, architecture notes, and review guidance |
 | 8 | Presentation polish | README badges and committed sample audit reports |
+| 9 | Final polish | Report screenshot, reusable portfolio blurb, and README demo cleanup |
