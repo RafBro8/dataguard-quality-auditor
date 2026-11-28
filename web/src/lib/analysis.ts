@@ -1,0 +1,77 @@
+import { humanize, ruleInfo, SEVERITIES } from "./rules";
+import type { Issue, Severity } from "./types";
+
+/** "order_items" -> "Order items" */
+export const datasetLabel = (name: string): string => humanize(name);
+
+export interface IssueFilters {
+  severity: Severity | "ALL";
+  dataset: string | "ALL";
+  rule: string | "ALL";
+  query: string;
+}
+
+export const NO_FILTERS: IssueFilters = { severity: "ALL", dataset: "ALL", rule: "ALL", query: "" };
+
+export function filterIssues(issues: Issue[], f: IssueFilters): Issue[] {
+  const q = f.query.trim().toLowerCase();
+  return issues.filter(
+    (i) =>
+      (f.severity === "ALL" || i.severity === f.severity) &&
+      (f.dataset === "ALL" || i.dataset === f.dataset) &&
+      (f.rule === "ALL" || i.rule === f.rule) &&
+      (!q ||
+        [i.message, i.field, i.actual_value, i.dataset, ruleInfo(i.rule).title, datasetLabel(i.dataset)]
+          .filter(Boolean)
+          .some((s) => String(s).toLowerCase().includes(q))),
+  );
+}
+
+/** Worst first, then by file and row, so the list reads top to bottom. */
+export function sortIssues(issues: Issue[]): Issue[] {
+  const rank = (s: Severity) => SEVERITIES.indexOf(s);
+  return [...issues].sort(
+    (a, b) =>
+      rank(a.severity) - rank(b.severity) ||
+      a.dataset.localeCompare(b.dataset) ||
+      (a.row_number ?? 0) - (b.row_number ?? 0),
+  );
+}
+
+/** [key, count] pairs, biggest first. */
+export function countBy<T extends string>(issues: Issue[], key: (i: Issue) => T): [T, number][] {
+  const counts = new Map<T, number>();
+  for (const i of issues) counts.set(key(i), (counts.get(key(i)) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+const worse = (a: Severity, b: Severity) => (SEVERITIES.indexOf(a) <= SEVERITIES.indexOf(b) ? a : b);
+
+/**
+ * Where each issue lands in a file's table: issues with a field mark that
+ * cell; issues with only a row (a duplicate row, a missing link) mark the
+ * whole row. Keyed by spreadsheet row number.
+ */
+export interface FileMarks {
+  cells: Map<string, Issue[]>; // `${row}:${column}`
+  rows: Map<number, Issue[]>;
+  /** The worst severity on each row, for the row-number badge. */
+  rowSeverity: Map<number, Severity>;
+}
+
+export function marksFor(issues: Issue[], dataset: string): FileMarks {
+  const marks: FileMarks = { cells: new Map(), rows: new Map(), rowSeverity: new Map() };
+  for (const i of issues) {
+    if (i.dataset !== dataset || i.row_number == null) continue;
+    const r = i.row_number;
+    if (i.field) {
+      const key = `${r}:${i.field}`;
+      marks.cells.set(key, [...(marks.cells.get(key) ?? []), i]);
+    } else {
+      marks.rows.set(r, [...(marks.rows.get(r) ?? []), i]);
+    }
+    const prev = marks.rowSeverity.get(r);
+    marks.rowSeverity.set(r, prev ? worse(prev, i.severity) : i.severity);
+  }
+  return marks;
+}

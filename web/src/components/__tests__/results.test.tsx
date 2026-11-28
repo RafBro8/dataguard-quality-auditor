@@ -1,0 +1,91 @@
+import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { IssueList } from "../results/IssueList";
+import { IssueDrawer } from "../results/IssueDrawer";
+import { DataView } from "../results/DataView";
+import { NO_FILTERS, type IssueFilters } from "../../lib/analysis";
+import type { Dataset, Issue } from "../../lib/types";
+
+const ISSUES: Issue[] = [
+  { dataset: "customers", rule: "primary_key_unique", message: "Duplicate primary key 'CUST-003' also appears on row 4.", severity: "CRITICAL", row_number: 5, field: "customer_id", actual_value: "CUST-003" },
+  { dataset: "customers", rule: "required_value", message: "Field 'email' is required.", severity: "HIGH", row_number: 4, field: "email", actual_value: null },
+  { dataset: "customers", rule: "not_future", message: "Date '2035-01-01' cannot be in the future.", severity: "HIGH", row_number: 5, field: "created_at", actual_value: "2035-01-01" },
+];
+
+const DATASETS: Record<string, Dataset> = {
+  customers: {
+    source: "data/customers.csv",
+    columns: ["customer_id", "email", "created_at"],
+    rows: [
+      ["CUST-001", "ava@example.com", "2026-01-12"],
+      ["CUST-002", "liam@example.com", "2026-02-03"],
+      ["CUST-003", "", "2026-02-17"],
+      ["CUST-003", "mia@example.com", "2035-01-01"],
+    ],
+  },
+};
+
+function List({ onSelect = () => {} }: { onSelect?: (i: Issue) => void }) {
+  const [filters, setFilters] = useState<IssueFilters>(NO_FILTERS);
+  return <IssueList issues={ISSUES} filters={filters} onFilters={setFilters} onSelect={onSelect} />;
+}
+
+describe("IssueList", () => {
+  it("lists problems worst first with plain titles", () => {
+    render(<List />);
+    const items = screen.getAllByRole("listitem");
+    expect(within(items[0]).getByText("Duplicate ID")).toBeInTheDocument();
+    expect(screen.getByText("3 problems, worst first")).toBeInTheDocument();
+  });
+
+  it("narrows by severity and search, and clears back", async () => {
+    const user = userEvent.setup();
+    render(<List />);
+    await user.click(screen.getByRole("radio", { name: /High/ }));
+    expect(screen.getByText("Showing 2 of 3 problems")).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox", { name: "Search issues" }), "2035");
+    expect(screen.getByText("Showing 1 of 3 problems")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Clear filters/ }));
+    expect(screen.getByText("3 problems, worst first")).toBeInTheDocument();
+  });
+
+  it("celebrates when there's nothing to fix", () => {
+    render(<IssueList issues={[]} filters={NO_FILTERS} onFilters={() => {}} onSelect={() => {}} />);
+    expect(screen.getByText("Nothing to fix")).toBeInTheDocument();
+  });
+});
+
+describe("IssueDrawer", () => {
+  it("explains the problem, how to fix it, and shows the row with the cell marked", async () => {
+    const onShow = vi.fn();
+    const user = userEvent.setup();
+    render(<IssueDrawer issue={ISSUES[0]} issues={ISSUES} datasets={DATASETS} onClose={() => {}} onShowInData={onShow} />);
+
+    expect(screen.getByRole("heading", { name: "Duplicate ID" })).toBeInTheDocument();
+    expect(screen.getByText("Keep the correct row and remove or renumber the other.")).toBeInTheDocument();
+    // the other problem on the same row is noted too
+    expect(screen.getByText("also: date in the future")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Show it in the data/ }));
+    expect(onShow).toHaveBeenCalledWith(ISSUES[0]);
+  });
+});
+
+describe("DataView", () => {
+  it("shows the file with spreadsheet row numbers and the problem cells marked", async () => {
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
+    render(<DataView datasets={DATASETS} issues={ISSUES} focus={null} onSelect={onSelect} />);
+
+    expect(screen.getByRole("tab", { name: /Customers/ })).toHaveAttribute("aria-selected", "true");
+    const futureDate = screen.getByTitle(/Date in the future/);
+    expect(futureDate).toHaveTextContent("2035-01-01");
+    // the empty email shows as "empty", marked
+    expect(screen.getByTitle(/Empty field/)).toHaveTextContent("empty");
+    await user.click(futureDate);
+    expect(onSelect).toHaveBeenCalledWith(ISSUES[2]);
+    expect(screen.getByRole("rowheader", { name: /5/ })).toBeInTheDocument();
+  });
+});

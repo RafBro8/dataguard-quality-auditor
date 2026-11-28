@@ -11,3 +11,8 @@ reports/
 *.pyc
 .env
 .env.local
+
+# web app
+node_modules/
+web/public/engine/
+web/.screenshots/

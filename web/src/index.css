@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-teal-600;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* "Show it in the data": the row lights up briefly so the eye finds it. */
+@keyframes flash {
+  0%, 30% { background-color: rgb(204 251 241); }
+  100% { background-color: transparent; }
+}
+
+/* Hero grid: a few cells light up in turn, as if being checked. */
+@keyframes cell-check {
+  0%, 100% { opacity: 0; }
+  20%, 45% { opacity: 1; }
+  65% { opacity: 0; }
+}

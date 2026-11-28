@@ -58,3 +58,34 @@ jobs:
           name: dataguard-audit-report
           path: reports/latest/
           retention-days: 7
+
+  web:
+    name: Web app (lint, types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Copies the Python engine, rules and sample data in, then type-checks and builds.
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
