@@ -1,0 +1,16 @@
+# Only what the web build needs goes to Vercel: web/, plus the engine,
+# rules and sample data that web/scripts/sync-engine.mjs copies in.
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+reports/
+docs/
+tests/
+node_modules/
+web/dist/
+web/public/engine/
+web/.screenshots/
+Dockerfile
+.env
+.env.*

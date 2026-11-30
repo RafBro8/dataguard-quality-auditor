@@ -16,3 +16,7 @@ reports/
 node_modules/
 web/public/engine/
 web/.screenshots/
+
+# vercel (the token in .env.local is already covered by .env.local above)
+.vercel/
+.env*
