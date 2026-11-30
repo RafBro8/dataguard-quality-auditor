@@ -57,11 +57,16 @@ export interface DatasetRules {
   primary_key?: string;
   unique_rows?: boolean;
   fields?: Record<string, FieldRules>;
+  /** Kept as written; the form editor doesn't touch these. */
+  required_columns?: string[];
+  relationships?: unknown[];
+  row_rules?: unknown[];
 }
 
 /** A rules config: what the engine checked. */
 export interface RulesConfig {
   datasets: Record<string, DatasetRules>;
+  reconciliation_rules?: unknown[];
 }
 
 /** Everything one audit run produces. */
@@ -72,7 +77,10 @@ export interface AuditOutcome {
   datasets: Record<string, Dataset>;
   /** How many individual checks the rules describe. */
   checkCount: number;
-  /** For a visitor's own files: the checks the engine chose from the data. */
-  suggested?: RulesConfig;
+  /** For a visitor's own files: the rules that ran, and as a YAML file. */
+  rules?: RulesConfig;
+  rulesYaml?: string;
+  /** Where those rules came from. */
+  rulesOrigin?: "suggested" | "custom" | "file";
   durationMs: number;
 }

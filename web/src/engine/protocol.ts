@@ -12,13 +12,15 @@ export interface FileData {
 export type WorkerRequest =
   | { type: "init" }
   | { type: "run"; id: number; rules: string }
-  | { type: "runFiles"; id: number; files: FileData[] };
+  /** rules: YAML or JSON to check with; leave out to use a dropped-in rules file or the suggestions. */
+  | { type: "runFiles"; id: number; files: FileData[]; rules?: string };
 
 export type WorkerResponse =
   | { type: "progress"; step: EngineStep }
   | { type: "result"; id: number; outcome: AuditOutcome }
   /**
-   * kind "file" is a problem with the visitor's file (wrong type, damaged),
-   * which they can fix; anything else is the engine failing to start or run.
+   * kind "file" is a problem with the visitor's file (wrong type, damaged)
+   * and "rules" with the rules they wrote, both of which they can fix;
+   * anything else is the engine failing to start or run.
    */
-  | { type: "error"; id?: number; message: string; kind?: "file" | "engine" };
+  | { type: "error"; id?: number; message: string; kind?: "file" | "rules" | "engine"; problems?: string[] };

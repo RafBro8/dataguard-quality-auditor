@@ -4,9 +4,11 @@
  * The engine would refuse these too, but saying so the moment a file is
  * dropped beats a spinner followed by an error.
  */
-export const ACCEPT = ".csv,.tsv,.txt,.xlsx,.xlsm";
+export const ACCEPT = ".csv,.tsv,.txt,.xlsx,.xlsm,.yml,.yaml";
 
 const READABLE = /\.(csv|tsv|txt|xlsx|xlsm)$/i;
+/** A rules file saved from an earlier check, dropped in with the data. */
+export const RULES_FILE = /\.ya?ml$/i;
 
 /** Python in the browser is quick, but not so quick that 200 MB is pleasant. */
 export const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
@@ -18,7 +20,14 @@ export function vetFiles(files: File[]): Vetted {
   if (files.length === 0) return { ok: false, message: "Choose a CSV or Excel file to check." };
   if (files.length > MAX_FILES) return { ok: false, message: `Choose up to ${MAX_FILES} files at a time.` };
 
+  const rulesFiles = files.filter((f) => RULES_FILE.test(f.name));
+  if (rulesFiles.length > 1) return { ok: false, message: "Drop in one rules file at a time, with the data it checks." };
+  if (rulesFiles.length === files.length) {
+    return { ok: false, message: "That's a rules file. Drop it in together with the CSV or Excel files it checks." };
+  }
+
   for (const file of files) {
+    if (RULES_FILE.test(file.name)) continue;
     if (/\.xls$/i.test(file.name)) {
       return {
         ok: false,
@@ -40,7 +49,7 @@ export function vetFiles(files: File[]): Vetted {
 
 /** "customers.csv" or "customers.csv and 2 more", for titles. */
 export function filesTitle(files: { name: string }[]): string {
-  const [first, ...rest] = files;
+  const [first, ...rest] = files.filter((f) => !RULES_FILE.test(f.name));
   if (!first) return "Your files";
   return rest.length === 0 ? first.name : `${first.name} and ${rest.length} more`;
 }

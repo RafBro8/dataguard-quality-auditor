@@ -1,0 +1,248 @@
+"""Rules that a person wrote, checked before anything runs.
+
+The engine trusts its rules: a misspelt key is silently ignored, a missing
+one is a KeyError halfway through an audit. That is fine for a rules file
+kept under version control and tested in CI, and not fine for one somebody
+has just edited in a browser. check_rules finds those mistakes first and
+says what is wrong in words, so the person can fix the rule instead of
+reading a traceback.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import yaml
+
+from dataguard.engine import DATE_FORMAT_LABELS
+
+FIELD_KEYS = {
+    "required",
+    "type",
+    "format",
+    "min",
+    "not_future",
+    "allowed_values",
+    "trim",
+    "consistent_case",
+}
+DATASET_KEYS = {
+    "source",
+    "sheet",
+    "primary_key",
+    "unique_rows",
+    "required_columns",
+    "fields",
+    "relationships",
+    "row_rules",
+}
+TYPES = ("decimal", "date", "email")
+SUPPORTED_EXPRESSIONS = ("quantity * unit_price",)
+
+
+class RulesError(ValueError):
+    """Rules that can't be run, with every reason why."""
+
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+def parse_rules(text: str) -> dict[str, Any]:
+    """YAML (or JSON, which is YAML too) into a rules dict, or a RulesError."""
+    try:
+        config = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        mark = getattr(error, "problem_mark", None)
+        where = f" on line {mark.line + 1}" if mark else ""
+        raise RulesError([f"The rules couldn't be read{where}. Check the indentation."]) from error
+    if not isinstance(config, dict):
+        raise RulesError(["Rules must start with 'datasets:'."])
+    return config
+
+
+def dump_rules(config: dict[str, Any]) -> str:
+    """A rules dict as the YAML a person would write, keys in a sensible order."""
+    header = (
+        "# DataGuard rules. Keep this file next to the data it checks, or drop it\n"
+        "# in with the data on the website, and the same checks run again.\n"
+    )
+    return header + yaml.safe_dump(config, sort_keys=False, allow_unicode=True, width=100)
+
+
+def check_rules(
+    config: dict[str, Any],
+    columns: dict[str, list[str]] | None = None,
+) -> list[str]:
+    """Every problem with a rules dict, in plain words. Empty means runnable.
+
+    columns, when given, maps each dataset to the columns its file really
+    has, so a rule about a column that isn't there is caught rather than
+    reported as that column being empty on every row.
+    """
+    datasets = config.get("datasets")
+    if not isinstance(datasets, dict) or not datasets:
+        return ["Rules must list at least one file under 'datasets:'."]
+
+    problems: list[str] = []
+    for unknown in sorted(set(config) - {"datasets", "reconciliation_rules"}):
+        problems.append(f"'{unknown}' isn't something rules can contain.")
+
+    for name, dataset in datasets.items():
+        if not isinstance(dataset, dict):
+            problems.append(f"'{name}' needs its settings indented underneath it.")
+            continue
+        known = (columns or {}).get(name)
+        problems.extend(check_dataset(name, dataset, known, datasets, columns))
+
+    problems.extend(check_reconciliation(config.get("reconciliation_rules", []), datasets))
+    return problems
+
+
+def check_dataset(
+    name: str,
+    dataset: dict[str, Any],
+    known: list[str] | None,
+    datasets: dict[str, Any],
+    columns: dict[str, list[str]] | None,
+) -> list[str]:
+    problems: list[str] = []
+
+    def column_exists(column: object, what: str) -> None:
+        if known is not None and column not in known:
+            problems.append(f"{name}: {what} '{column}' isn't a column in this file.")
+
+    if not dataset.get("source"):
+        problems.append(f"{name}: needs a 'source', the file it checks.")
+    for unknown in sorted(set(dataset) - DATASET_KEYS):
+        problems.append(f"{name}: '{unknown}' isn't a setting DataGuard knows.")
+
+    if dataset.get("primary_key"):
+        column_exists(dataset["primary_key"], "the ID column")
+    for column in dataset.get("required_columns") or []:
+        column_exists(column, "the required column")
+
+    fields = dataset.get("fields") or {}
+    if not isinstance(fields, dict):
+        return [*problems, f"{name}: 'fields' should list columns, each with its checks."]
+    for field, rules in fields.items():
+        column_exists(field, "the column")
+        problems.extend(check_field(f"{name}.{field}", rules or {}))
+
+    for relationship in dataset.get("relationships") or []:
+        reference = (relationship or {}).get("references") or {}
+        target = reference.get("dataset")
+        if "field" not in (relationship or {}) or not target or "field" not in reference:
+            problems.append(
+                f"{name}: each relationship needs a field and references: dataset, field."
+            )
+        elif target not in datasets:
+            problems.append(
+                f"{name}: a relationship points at '{target}', which isn't in the rules."
+            )
+        else:
+            column_exists(relationship["field"], "the relationship column")
+            target_columns = (columns or {}).get(target)
+            if target_columns is not None and reference["field"] not in target_columns:
+                problems.append(
+                    f"{name}: a relationship points at {target}.{reference['field']}, "
+                    f"which isn't a column in {target}."
+                )
+
+    for rule in dataset.get("row_rules") or []:
+        rule = rule or {}
+        if not rule.get("name") or "field" not in rule or "must_equal" not in rule:
+            problems.append(f"{name}: each row rule needs a name, a field and must_equal.")
+        else:
+            column_exists(rule["field"], f"row rule '{rule['name']}' uses")
+        when = rule.get("when") or {}
+        if when and ("field" not in when or not ({"equals", "in"} & set(when))):
+            problems.append(f"{name}: a row rule's 'when' needs a field and equals or in.")
+
+    return problems
+
+
+def check_field(label: str, rules: dict[str, Any]) -> list[str]:
+    if not isinstance(rules, dict):
+        return [f"{label}: its checks should be listed underneath it."]
+
+    problems = [
+        f"{label}: '{unknown}' isn't a check DataGuard knows."
+        for unknown in sorted(set(rules) - FIELD_KEYS)
+    ]
+    kind = rules.get("type")
+    if kind is not None and kind not in TYPES:
+        problems.append(
+            f"{label}: type '{kind}' isn't one DataGuard knows. Use {', '.join(TYPES)}."
+        )
+    if "format" in rules and rules["format"] not in DATE_FORMAT_LABELS:
+        options = ", ".join(DATE_FORMAT_LABELS)
+        problems.append(
+            f"{label}: date format '{rules['format']}' isn't supported. Use one of {options}."
+        )
+    if "format" in rules and kind != "date":
+        problems.append(f"{label}: a date format only applies to type: date.")
+    if "min" in rules:
+        if kind != "decimal":
+            problems.append(f"{label}: a lowest value only applies to type: decimal.")
+        if isinstance(rules["min"], bool) or not isinstance(rules["min"], int | float):
+            problems.append(f"{label}: the lowest value must be a number.")
+    if rules.get("not_future") and kind != "date":
+        problems.append(f"{label}: 'not in the future' only applies to type: date.")
+    allowed = rules.get("allowed_values")
+    if allowed is not None and (not isinstance(allowed, list) or not allowed):
+        problems.append(f"{label}: allowed_values must be a list with at least one value.")
+    for flag in ("required", "not_future", "trim", "consistent_case"):
+        if flag in rules and not isinstance(rules[flag], bool):
+            problems.append(f"{label}: {flag} must be true or false.")
+    return problems
+
+
+def check_reconciliation(rules: object, datasets: dict[str, Any]) -> list[str]:
+    if not rules:
+        return []
+    if not isinstance(rules, list):
+        return ["reconciliation_rules should be a list."]
+
+    problems: list[str] = []
+    for rule in rules:
+        rule = rule or {}
+        name = rule.get("name", "a reconciliation rule")
+        if rule.get("dataset") not in datasets:
+            problems.append(f"{name}: dataset '{rule.get('dataset')}' isn't in the rules.")
+        target = rule.get("equals_sum") or rule.get("requires_match")
+        if not target:
+            problems.append(f"{name}: needs equals_sum or requires_match.")
+        elif target.get("dataset") not in datasets:
+            problems.append(
+                f"{name}: it refers to '{target.get('dataset')}', which isn't in the rules."
+            )
+        if (
+            "equals_sum" in rule
+            and rule["equals_sum"].get("expression") not in SUPPORTED_EXPRESSIONS
+        ):
+            problems.append(f"{name}: the only supported sum is {SUPPORTED_EXPRESSIONS[0]}.")
+    return problems
+
+
+def match_sources(config: dict[str, Any], available: list[str]) -> list[str]:
+    """Point each dataset's source at the file that was actually provided.
+
+    A rules file saved next to data/customers.csv names that path; dropped
+    into the browser with customers.csv, only the file name can match. Edits
+    config in place and returns a problem for each source with no file.
+    """
+    by_name = {path.rsplit("/", 1)[-1].lower(): path for path in available}
+    problems = []
+    for name, dataset in (config.get("datasets") or {}).items():
+        if not isinstance(dataset, dict) or not dataset.get("source"):
+            continue
+        wanted = str(dataset["source"]).replace("\\", "/").rsplit("/", 1)[-1]
+        found = by_name.get(wanted.lower())
+        if found:
+            dataset["source"] = found
+        else:
+            problems.append(
+                f"{name}: the rules expect a file called {wanted}, which wasn't provided."
+            )
+    return problems

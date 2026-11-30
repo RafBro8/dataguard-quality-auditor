@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileWarning, TriangleAlert } from "lucide-react";
-import { engine, FileProblem } from "./engine/client";
+import { engine, FileProblem, RulesProblem } from "./engine/client";
 import { SCENARIOS, type Scenario } from "./lib/scenarios";
 import { filesTitle } from "./lib/upload";
 import type { AuditOutcome } from "./lib/types";
@@ -9,8 +9,11 @@ import { RunningPanel } from "./components/RunningPanel";
 import { Home } from "./pages/Home";
 import { Results } from "./pages/Results";
 
-/** What is being checked: one of the samples, or the visitor's own files. */
-type Source = { kind: "sample"; scenario: Scenario } | { kind: "upload"; files: File[] };
+/**
+ * What is being checked: one of the samples, or the visitor's own files
+ * (with the rules they edited, once they have).
+ */
+type Source = { kind: "sample"; scenario: Scenario } | { kind: "upload"; files: File[]; rules?: string };
 
 type View =
   | { kind: "home" }
@@ -37,16 +40,36 @@ export function App() {
       history.pushState(null, "", source.kind === "sample" ? `?sample=${source.scenario.id}` : `${location.pathname}#results`);
     }
     try {
-      const outcome = source.kind === "sample" ? await engine.run(source.scenario.rules) : await engine.runFiles(source.files);
+      const outcome =
+        source.kind === "sample" ? await engine.run(source.scenario.rules) : await engine.runFiles(source.files, source.rules);
       setView({ kind: "results", source, outcome });
       window.scrollTo({ top: 0 });
     } catch (err) {
+      // A rules file dropped in with the data that can't run is the
+      // visitor's to fix, like a damaged file: say what's wrong with it.
+      const rulesFile = err instanceof RulesProblem;
       setView({
         kind: "error",
         source,
-        message: err instanceof Error ? err.message : String(err),
-        fileProblem: err instanceof FileProblem,
+        message: rulesFile ? `The rules file can't run as it is: ${err.problems.join(" ")}` : err instanceof Error ? err.message : String(err),
+        fileProblem: err instanceof FileProblem || rulesFile,
       });
+    }
+  }, []);
+
+  /**
+   * Runs the same files with edited rules, staying on the results page.
+   * Resolves to the problems with the rules, or null once the new results
+   * are showing.
+   */
+  const runRules = useCallback(async (files: File[], rules: string): Promise<string[] | null> => {
+    try {
+      const outcome = await engine.runFiles(files, rules);
+      setView({ kind: "results", source: { kind: "upload", files, rules }, outcome });
+      return null;
+    } catch (err) {
+      if (err instanceof RulesProblem) return err.problems;
+      return [err instanceof Error ? err.message : String(err)];
     }
   }, []);
 
@@ -78,6 +101,7 @@ export function App() {
             outcome={view.outcome}
             onBack={goHome}
             onRerun={() => run(view.source, false)}
+            onRunRules={view.source.kind === "upload" ? (rules) => runRules((view.source as { files: File[] }).files, rules) : undefined}
           />
         ) : (
           <Home onRun={(scenario) => run({ kind: "sample", scenario })} onFiles={(files) => run({ kind: "upload", files })} />

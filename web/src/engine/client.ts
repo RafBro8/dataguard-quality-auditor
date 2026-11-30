@@ -12,6 +12,15 @@ type Listener = (step: EngineStep) => void;
 /** The visitor's file couldn't be read: their problem to fix, not a crash. */
 export class FileProblem extends Error {}
 
+/** The rules can't run as written; each problem is a sentence to show. */
+export class RulesProblem extends Error {
+  readonly problems: string[];
+  constructor(problems: string[]) {
+    super(problems.join("; "));
+    this.problems = problems;
+  }
+}
+
 let worker: Worker | null = null;
 let step: EngineStep | null = null;
 let nextId = 1;
@@ -30,7 +39,12 @@ function ensureWorker(): Worker {
       pending.get(msg.id)?.resolve(msg.outcome);
       pending.delete(msg.id);
     } else if (msg.type === "error") {
-      const error = msg.kind === "file" ? new FileProblem(msg.message) : new Error(msg.message);
+      const error =
+        msg.kind === "rules"
+          ? new RulesProblem(msg.problems ?? [msg.message])
+          : msg.kind === "file"
+            ? new FileProblem(msg.message)
+            : new Error(msg.message);
       if (msg.id !== undefined) {
         pending.get(msg.id)?.reject(error);
         pending.delete(msg.id);
@@ -71,11 +85,12 @@ export const engine = {
     return request((id) => [{ type: "run", id, rules }, []]);
   },
   /**
-   * Checks the visitor's own files, with checks the engine picks from the
+   * Checks the visitor's own files: with the given rules (YAML or JSON), or
+   * a rules file among the files, or else checks the engine picks from the
    * data. The bytes go to the worker on this computer and nowhere else.
    */
-  async runFiles(files: File[]): Promise<AuditOutcome> {
+  async runFiles(files: File[], rules?: string): Promise<AuditOutcome> {
     const data = await Promise.all(files.map(async (f) => ({ name: f.name, data: await f.arrayBuffer() })));
-    return request((id) => [{ type: "runFiles", id, files: data }, data.map((d) => d.data)]);
+    return request((id) => [{ type: "runFiles", id, files: data, rules }, data.map((d) => d.data)]);
   },
 };

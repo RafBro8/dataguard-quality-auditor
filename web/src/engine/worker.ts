@@ -48,7 +48,7 @@ def count_checks(config):
         checks += len(cfg.get("relationships", [])) + len(cfg.get("row_rules", []))
     return checks
 
-def describe(config, base, result, description=None, suggested=False):
+def describe(config, base, result, description=None):
     datasets = {}
     for name, cfg in config.get("datasets", {}).items():
         data = load_dataset(name, base / cfg["source"], cfg.get("sheet"))
@@ -65,8 +65,6 @@ def describe(config, base, result, description=None, suggested=False):
         "datasets": datasets,
         "checkCount": count_checks(config),
     }
-    if suggested:
-        out["suggested"] = config
     return json.dumps(out)
 
 def audit(rules_path):
@@ -75,12 +73,40 @@ def audit(rules_path):
     base = config_base_dir(path)
     return describe(config, base, run_config(config, base))
 
-def audit_files(folder, names_json):
+def audit_files(folder, names_json, rules_text=None):
+    """Checks the visitor's files. The rules come from, in order: what they
+    edited on the page, a rules file they dropped in with the data, or the
+    engine's suggestions."""
     from dataguard.infer import suggest_config
+    from dataguard.rulesfile import RulesError, check_rules, dump_rules, match_sources, parse_rules
     base = Path(folder)
+    names = json.loads(names_json)
+    rules_files = [n for n in names if n.lower().endswith((".yml", ".yaml"))]
+    data_files = [n for n in names if n not in rules_files]
     try:
-        config = suggest_config([base / name for name in json.loads(names_json)], base)
-        return describe(config, base, run_config(config, base), UPLOAD_DESCRIPTION, suggested=True)
+        if rules_text is not None:
+            config, origin = parse_rules(rules_text), "custom"
+        elif rules_files:
+            config, origin = parse_rules((base / rules_files[0]).read_text(encoding="utf-8-sig")), "file"
+        else:
+            config, origin = suggest_config([base / n for n in data_files], base), "suggested"
+
+        if origin != "suggested":
+            problems = check_rules(config) or match_sources(config, data_files)
+            if not problems:
+                columns = {
+                    name: load_dataset(name, base / cfg["source"], cfg.get("sheet")).columns
+                    for name, cfg in config["datasets"].items()
+                }
+                problems = check_rules(config, columns)
+            if problems:
+                raise RulesError(problems)
+
+        out = json.loads(describe(config, base, run_config(config, base), UPLOAD_DESCRIPTION))
+        out.update({"rules": config, "rulesYaml": dump_rules(config), "rulesOrigin": origin})
+        return json.dumps(out)
+    except RulesError as error:
+        return json.dumps({"ruleErrors": error.problems})
     except UnsupportedFileError as error:
         return json.dumps({"error": str(error)})
     except Exception as error:  # the visitor's data, not the engine, is the likely cause
@@ -94,6 +120,15 @@ const post = (msg: WorkerResponse) => self.postMessage(msg);
 
 /** A problem with the visitor's file, as opposed to the engine. */
 class FileProblem extends Error {}
+
+/** Rules that can't run, each reason in plain words. */
+class RulesProblem extends Error {
+  readonly problems: string[];
+  constructor(problems: string[]) {
+    super(problems.join("; "));
+    this.problems = problems;
+  }
+}
 
 let booting: Promise<Pyodide> | null = null;
 let excel: Promise<void> | null = null;
@@ -168,11 +203,16 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     } else {
       if (msg.files.some((f) => /\.xls[xm]$/i.test(f.name))) await ensureExcel(py);
       const names = stage(py, msg.files);
-      out = JSON.parse(py.globals.get("audit_files")(UPLOADS, JSON.stringify(names)));
+      out = JSON.parse(py.globals.get("audit_files")(UPLOADS, JSON.stringify(names), msg.rules));
       if (typeof out.error === "string") throw new FileProblem(out.error);
+      if (Array.isArray(out.ruleErrors)) throw new RulesProblem(out.ruleErrors as string[]);
     }
     post({ type: "result", id: msg.id, outcome: { ...(out as object), durationMs: Math.round(performance.now() - started) } as never });
   } catch (err) {
+    if (err instanceof RulesProblem) {
+      post({ type: "error", id, message: err.message, kind: "rules", problems: err.problems });
+      return;
+    }
     if (err instanceof FileProblem) {
       post({ type: "error", id, message: err.message, kind: "file" });
       return;

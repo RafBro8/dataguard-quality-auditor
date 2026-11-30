@@ -19,6 +19,7 @@ export function describeChecks(rules: DatasetRules): string[] {
   const lines: string[] = ["Every row has as many values as there are columns, and every column has a name."];
   if (rules.unique_rows) lines.push("No row is an exact copy of another.");
   if (rules.primary_key) lines.push(`Every ${rules.primary_key} is filled in and appears only once.`);
+  if (rules.required_columns?.length) lines.push(`The file has the columns ${joinAnd(rules.required_columns)}.`);
 
   const fields = Object.entries(rules.fields ?? {});
   for (const [name, f] of fields) {
@@ -28,7 +29,9 @@ export function describeChecks(rules: DatasetRules): string[] {
       parts.push(`is a date written as ${DATE_LABELS[f.format ?? "%Y-%m-%d"] ?? f.format}`);
       if (f.not_future) parts.push("isn't in the future");
     }
-    if (f.type === "decimal") parts.push(f.min === 0 ? "is a number, and not negative" : "is a number");
+    if (f.type === "decimal") {
+      parts.push(f.min === 0 ? "is a number, and not negative" : f.min !== undefined ? `is a number of at least ${f.min}` : "is a number");
+    }
     if (f.allowed_values?.length) parts.push(`is one of ${f.allowed_values.join(", ")}`);
     if (f.consistent_case) parts.push("is spelled the same way each time");
 
@@ -37,8 +40,20 @@ export function describeChecks(rules: DatasetRules): string[] {
     else if (parts.length) lines.push(`${name} ${joinAnd(parts)}, where filled in.`);
   }
 
+  for (const r of (rules.relationships ?? []) as Relationship[]) {
+    lines.push(`Every ${r.field} matches a ${r.references.field} in ${r.references.dataset}.`);
+  }
+  for (const r of (rules.row_rules ?? []) as { name: string }[]) {
+    lines.push(`Business rule: ${r.name.replace(/[_-]+/g, " ")}.`);
+  }
+
   if (fields.some(([, f]) => f.trim)) lines.push("No value has stray spaces before or after it.");
   return lines;
+}
+
+interface Relationship {
+  field: string;
+  references: { dataset: string; field: string };
 }
 
 function joinAnd(parts: string[]): string {

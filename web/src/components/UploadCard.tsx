@@ -48,7 +48,8 @@ export function UploadCard({ onFiles }: { onFiles: (files: File[]) => void }) {
       </span>
       <h3 className="mt-4 text-lg font-semibold">{dragging ? "Drop it to check it" : "Drop your CSV or Excel file here"}</h3>
       <p id={hintId} className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-slate-600">
-        Customer lists, product lists, inventory, orders. Several files at once is fine, and every sheet of a workbook is checked.
+        Customer lists, product lists, inventory, orders. Several files at once is fine, and every sheet of a workbook is checked. Saved
+        rules from an earlier check? Drop the .yml in with your data.
       </p>
 
       <button

@@ -17,11 +17,13 @@ interface Props {
   outcome: AuditOutcome;
   onBack: () => void;
   onRerun: () => void;
+  /** For a visitor's own files: run them again with these rules. */
+  onRunRules?: (rules: string) => Promise<string[] | null>;
 }
 
 type Tab = "issues" | "data" | "checks";
 
-export function Results({ title, backLabel, outcome, onBack, onRerun }: Props) {
+export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules }: Props) {
   const { report, datasets } = outcome;
   const issues = report.issues;
   const passed = report.status === "PASSED";
@@ -34,7 +36,7 @@ export function Results({ title, backLabel, outcome, onBack, onRerun }: Props) {
   const byRule = useMemo(() => countBy(issues, (i) => i.rule), [issues]);
   const fileCount = Object.keys(datasets).length;
   const name = reportName(title, new Date(report.generatedAt));
-  const suggested = outcome.suggested;
+  const editable = outcome.rules && outcome.rulesYaml && outcome.rulesOrigin && onRunRules;
 
   const showFiltered = (f: Partial<IssueFilters>) => {
     setFilters({ ...NO_FILTERS, ...f });
@@ -98,7 +100,7 @@ export function Results({ title, backLabel, outcome, onBack, onRerun }: Props) {
           <p className="text-lg font-bold">{passed ? "Ready to use" : "Not ready to use yet"}</p>
           <p className="mt-0.5 text-sm opacity-80">
             {passed
-              ? suggested
+              ? outcome.rules
                 ? "None of the problems DataGuard looked for turned up. See What we checked for the full list."
                 : "Every row in every file passed every check."
               : `${report.issueCount} ${report.issueCount === 1 ? "problem needs" : "problems need"} fixing first. Start with the critical ones: they break imports and links between files.`}
@@ -174,11 +176,11 @@ export function Results({ title, backLabel, outcome, onBack, onRerun }: Props) {
 
       {/* Details */}
       <section id="details" className="mt-10 scroll-mt-20">
-        <div role="tablist" aria-label="Results" className="flex gap-1 border-b border-slate-200">
+        <div role="tablist" aria-label="Results" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
           {[
             { id: "issues" as const, label: "Problems", icon: ListFilter, count: issues.length },
             { id: "data" as const, label: "Data", icon: Table2, count: null },
-            ...(suggested ? [{ id: "checks" as const, label: "What we checked", icon: ClipboardCheck, count: null }] : []),
+            ...(editable ? [{ id: "checks" as const, label: "What we checked", icon: ClipboardCheck, count: null }] : []),
           ].map(({ id, label, icon: Icon, count }) => (
             <button
               key={id}
@@ -186,7 +188,7 @@ export function Results({ title, backLabel, outcome, onBack, onRerun }: Props) {
               role="tab"
               aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold whitespace-nowrap transition ${
                 tab === id ? "border-teal-700 text-teal-800" : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -199,8 +201,14 @@ export function Results({ title, backLabel, outcome, onBack, onRerun }: Props) {
         <div className="mt-5" role="tabpanel">
           {tab === "issues" ? (
             <IssueList issues={issues} filters={filters} onFilters={setFilters} onSelect={setSelected} />
-          ) : tab === "checks" && suggested ? (
-            <ChecksView rules={suggested} datasets={datasets} />
+          ) : tab === "checks" && editable ? (
+            <ChecksView
+              rules={outcome.rules!}
+              rulesYaml={outcome.rulesYaml!}
+              origin={outcome.rulesOrigin!}
+              datasets={datasets}
+              onRun={onRunRules!}
+            />
           ) : (
             <DataView datasets={datasets} issues={issues} focus={focus} onSelect={setSelected} />
           )}

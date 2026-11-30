@@ -133,11 +133,62 @@ describe("ChecksView", () => {
     render(
       <ChecksView
         rules={{ datasets: { customers: { source: "data/customers.csv", unique_rows: true, fields: { email: { type: "email" } } } } }}
+        rulesYaml="datasets: {}"
+        origin="suggested"
+        onRun={async () => null}
         datasets={DATASETS}
       />,
     );
     expect(screen.getByText("No row is an exact copy of another.")).toBeInTheDocument();
     expect(screen.getByText("email looks like an email address, where filled in.")).toBeInTheDocument();
     expect(screen.getByText(/read as comma-separated, UTF-8/)).toBeInTheDocument();
+  });
+});
+
+describe("RuleEditor", () => {
+  const RULES = {
+    datasets: {
+      customers: {
+        source: "customers.csv",
+        primary_key: "customer_id",
+        unique_rows: true,
+        fields: { email: { trim: true, type: "email" as const }, created_at: { type: "date" as const, not_future: true } },
+      },
+    },
+  };
+
+  it("sends the columns as edited, and stays open to show problems", async () => {
+    const { RuleEditor } = await import("../results/RuleEditor");
+    const onRun = vi.fn().mockResolvedValueOnce(["customers: the ID column 'x' isn't a column in this file."]);
+    const user = userEvent.setup();
+    render(<RuleEditor rules={RULES} rulesYaml="datasets: {}" datasets={DATASETS} onRun={onRun} onCancel={() => {}} />);
+
+    await user.click(screen.getByLabelText("email must be filled in"));
+    await user.selectOptions(screen.getByLabelText("What created_at holds"), "text");
+    await user.click(screen.getByRole("button", { name: /Run with these checks/ }));
+
+    expect(JSON.parse(onRun.mock.calls[0][0])).toEqual({
+      datasets: {
+        customers: {
+          source: "customers.csv",
+          primary_key: "customer_id",
+          unique_rows: true,
+          fields: { email: { trim: true, type: "email", required: true } },
+        },
+      },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("isn't a column in this file");
+  });
+
+  it("runs the rules file as written in the YAML view", async () => {
+    const { RuleEditor } = await import("../results/RuleEditor");
+    const onRun = vi.fn().mockResolvedValue(null);
+    const user = userEvent.setup();
+    render(<RuleEditor rules={RULES} rulesYaml={"datasets:\n  customers:\n    source: customers.csv\n"} datasets={DATASETS} onRun={onRun} onCancel={() => {}} />);
+
+    await user.click(screen.getByRole("tab", { name: /Rules file/ }));
+    expect(screen.getByLabelText("Rules file")).toHaveValue("datasets:\n  customers:\n    source: customers.csv\n");
+    await user.click(screen.getByRole("button", { name: /Run with these checks/ }));
+    expect(onRun).toHaveBeenCalledWith("datasets:\n  customers:\n    source: customers.csv\n");
   });
 });
