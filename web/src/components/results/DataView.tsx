@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { MousePointerClick } from "lucide-react";
 import { datasetLabel, marksFor } from "../../lib/analysis";
 import { ruleInfo, SEVERITIES, SEVERITY_LABEL } from "../../lib/rules";
@@ -12,6 +12,13 @@ interface Props {
   focus: { dataset: string; row: number } | null;
   onSelect: (issue: Issue) => void;
 }
+
+/**
+ * Rows drawn in full. A visitor's own export can run to tens of thousands of
+ * rows, and drawing them all freezes the page; past this, only rows with a
+ * problem are drawn, and the gaps say how much was skipped.
+ */
+export const ROW_LIMIT = 1000;
 
 /** The files themselves, with each problem cell (or row) marked where it is. */
 export function DataView({ datasets, issues, focus, onSelect }: Props) {
@@ -34,6 +41,15 @@ export function DataView({ datasets, issues, focus, onSelect }: Props) {
   const data = datasets[active];
   const marks = useMemo(() => marksFor(issues, active), [issues, active]);
   const present = SEVERITIES.filter((s) => issues.some((i) => i.severity === s));
+  const shown = useMemo(() => {
+    if (!data) return [];
+    const keep: number[] = [];
+    data.rows.forEach((_, r) => {
+      const rowNumber = r + 2;
+      if (r < ROW_LIMIT || marks.rows.has(rowNumber) || (focus?.dataset === active && focus.row === rowNumber)) keep.push(r);
+    });
+    return keep;
+  }, [data, marks, focus, active]);
   if (!data) return null;
 
   return (
@@ -68,8 +84,11 @@ export function DataView({ datasets, issues, focus, onSelect }: Props) {
 
       <div className="mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 text-sm">
-          <span className="font-mono text-xs text-slate-500">{data.source}</span>
-          <span className="text-slate-500">
+          <span className="min-w-0 truncate text-xs text-slate-500">
+            <span className="font-mono">{data.source}</span>
+            {data.readAs && <span className="hidden sm:inline"> · {data.readAs}</span>}
+          </span>
+          <span className="shrink-0 pl-3 text-slate-500">
             {data.rows.length} rows · {data.columns.length} columns
           </span>
         </div>
@@ -88,13 +107,23 @@ export function DataView({ datasets, issues, focus, onSelect }: Props) {
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((cells, r) => {
+              {shown.map((r, k) => {
+                const cells = data.rows[r];
+                const skipped = r - (k === 0 ? 0 : shown[k - 1] + 1);
                 const rowNumber = r + 2; // spreadsheet numbering: the header is row 1
                 const rowIssues = marks.rows.get(rowNumber);
                 const worst = marks.rowSeverity.get(rowNumber);
                 const focused = focus?.dataset === active && focus.row === rowNumber;
                 return (
-                  <tr key={rowNumber} ref={focused ? flashRef : undefined} className={focused ? "animate-[flash_1.6s_ease-out]" : ""}>
+                  <Fragment key={rowNumber}>
+                  {skipped > 0 && (
+                    <tr>
+                      <td colSpan={data.columns.length + 1} className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-500 italic">
+                        {skipped.toLocaleString()} {skipped === 1 ? "row" : "rows"} with no problems not shown
+                      </td>
+                    </tr>
+                  )}
+                  <tr ref={focused ? flashRef : undefined} className={focused ? "animate-[flash_1.6s_ease-out]" : ""}>
                     <th
                       scope="row"
                       className={`sticky left-0 border-b border-slate-100 px-3 py-2 text-right font-mono text-xs ${
@@ -125,6 +154,7 @@ export function DataView({ datasets, issues, focus, onSelect }: Props) {
                       );
                     })}
                   </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

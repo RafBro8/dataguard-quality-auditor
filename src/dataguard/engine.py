@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-import csv
+import re
+from collections import Counter
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from operator import mul
@@ -9,6 +11,21 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from dataguard.loaders import read_table
+
+# A deliberately plain shape check: something@somewhere.tld, no spaces. It
+# catches the typos that bounce (missing @, missing dot, a stray space)
+# without pretending to validate every address the standard allows.
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s.]+$")
+
+#: strptime formats a date rule may name, and how to say them to a person.
+DATE_FORMAT_LABELS = {
+    "%Y-%m-%d": "YYYY-MM-DD",
+    "%m/%d/%Y": "MM/DD/YYYY",
+    "%d/%m/%Y": "DD/MM/YYYY",
+    "%d.%m.%Y": "DD.MM.YYYY",
+}
 
 
 @dataclass(frozen=True)
@@ -49,19 +66,30 @@ class AuditResult:
 class LoadedDataset:
     name: str
     rows: list[dict[str, str]]
+    columns: list[str] = dataclass_field(default_factory=list)
+    #: How the file was read, e.g. "semicolon-separated, Windows-1252".
+    read_as: str = ""
+    #: Row number -> how many cells it had, for rows that don't match the header.
+    ragged: dict[int, int] = dataclass_field(default_factory=dict)
+    header_notes: list[tuple[str, str]] = dataclass_field(default_factory=list)
 
 
 def run_audit(config_path: Path) -> AuditResult:
-    config = load_config(config_path)
-    base_dir = (
-        config_path.parent.parent
-        if config_path.parent.name == "rules"
-        else config_path.parent
-    )
+    return run_config(load_config(config_path), config_base_dir(config_path))
+
+
+def config_base_dir(config_path: Path) -> Path:
+    """Where a rules file's sources are relative to: the project root for a
+    file kept in rules/, otherwise the file's own folder."""
+    return config_path.parent.parent if config_path.parent.name == "rules" else config_path.parent
+
+
+def run_config(config: dict[str, Any], base_dir: Path) -> AuditResult:
+    """Run rules that are already in memory, e.g. suggested for an upload."""
     datasets_config = config.get("datasets", {})
 
     loaded = {
-        name: load_dataset(name, base_dir / dataset_config["source"])
+        name: load_dataset(name, base_dir / dataset_config["source"], dataset_config.get("sheet"))
         for name, dataset_config in datasets_config.items()
     }
 
@@ -69,9 +97,12 @@ def run_audit(config_path: Path) -> AuditResult:
 
     for dataset_name, dataset_config in datasets_config.items():
         dataset = loaded[dataset_name]
+        issues.extend(validate_structure(dataset))
         issues.extend(validate_required_columns(dataset, dataset_config))
         issues.extend(validate_primary_key(dataset, dataset_config))
+        issues.extend(validate_unique_rows(dataset, dataset_config))
         issues.extend(validate_fields(dataset, dataset_config))
+        issues.extend(validate_consistency(dataset, dataset_config))
         issues.extend(validate_row_rules(dataset, dataset_config))
 
     for dataset_name, dataset_config in datasets_config.items():
@@ -91,10 +122,75 @@ def load_config(config_path: Path) -> dict[str, Any]:
         return yaml.safe_load(file) or {}
 
 
-def load_dataset(name: str, source_path: Path) -> LoadedDataset:
-    with source_path.open(newline="", encoding="utf-8") as file:
-        reader = csv.DictReader(file)
-        return LoadedDataset(name=name, rows=list(reader))
+def load_dataset(name: str, source_path: Path, sheet: str | None = None) -> LoadedDataset:
+    table = read_table(source_path, sheet)
+    return LoadedDataset(
+        name=name,
+        rows=[dict(zip(table.columns, row, strict=True)) for row in table.rows],
+        columns=table.columns,
+        read_as=table.read_as,
+        ragged=table.ragged,
+        header_notes=table.header_notes,
+    )
+
+
+def validate_structure(dataset: LoadedDataset) -> list[DataIssue]:
+    """Problems with the shape of the file itself, found while reading it.
+
+    Always checked, because no rules file can describe a header it doesn't
+    know is broken.
+    """
+    issues = [
+        DataIssue(
+            dataset=dataset.name,
+            rule="column_name",
+            field=column,
+            message=message,
+            severity="MEDIUM",
+        )
+        for column, message in dataset.header_notes
+    ]
+    expected = len(dataset.columns)
+    for row_number, found in sorted(dataset.ragged.items()):
+        issues.append(
+            DataIssue(
+                dataset=dataset.name,
+                rule="row_length",
+                row_number=row_number,
+                actual_value=str(found),
+                message=(
+                    f"Row has {found} values but the header has {expected} columns, "
+                    "so the values may be in the wrong columns."
+                ),
+                severity="HIGH",
+            )
+        )
+    return issues
+
+
+def validate_unique_rows(dataset: LoadedDataset, dataset_config: dict[str, Any]) -> list[DataIssue]:
+    if not dataset_config.get("unique_rows"):
+        return []
+
+    issues: list[DataIssue] = []
+    seen: dict[tuple[str, ...], int] = {}
+    for row_number, row in enumerate(dataset.rows, start=2):
+        key = tuple(value.strip() for value in row.values())
+        if not any(key):
+            continue
+        if key in seen:
+            issues.append(
+                DataIssue(
+                    dataset=dataset.name,
+                    rule="duplicate_row",
+                    row_number=row_number,
+                    message=f"Row is an exact copy of row {seen[key]}.",
+                    severity="HIGH",
+                )
+            )
+        else:
+            seen[key] = row_number
+    return issues
 
 
 def validate_required_columns(
@@ -170,7 +266,21 @@ def validate_fields(dataset: LoadedDataset, dataset_config: dict[str, Any]) -> l
 
     for field, rules in dataset_config.get("fields", {}).items():
         for row_number, row in enumerate(dataset.rows, start=2):
-            value = row.get(field, "").strip()
+            raw = row.get(field, "")
+            value = raw.strip()
+
+            if rules.get("trim") and value and raw != value:
+                issues.append(
+                    DataIssue(
+                        dataset=dataset.name,
+                        rule="extra_spaces",
+                        row_number=row_number,
+                        field=field,
+                        actual_value=raw,
+                        message=f"Value '{value}' has spaces before or after it.",
+                        severity="LOW",
+                    )
+                )
 
             if rules.get("required") and not value:
                 issues.append(
@@ -209,6 +319,66 @@ def validate_fields(dataset: LoadedDataset, dataset_config: dict[str, Any]) -> l
 
             if rules.get("type") == "date":
                 issues.extend(validate_date(dataset.name, row_number, field, value, rules))
+
+            if rules.get("type") == "email" and not EMAIL_PATTERN.match(value):
+                issues.append(
+                    DataIssue(
+                        dataset=dataset.name,
+                        rule="email_format",
+                        row_number=row_number,
+                        field=field,
+                        actual_value=value,
+                        message=f"'{value}' doesn't look like an email address.",
+                    )
+                )
+
+    return issues
+
+
+def validate_consistency(
+    dataset: LoadedDataset,
+    dataset_config: dict[str, Any],
+) -> list[DataIssue]:
+    """The same value spelled two ways: "Active", "ACTIVE", "active ".
+
+    The most common spelling is taken as the intended one, and each other
+    spelling of it is reported. Values that differ in more than capitals and
+    spaces are left alone: telling a typo from a genuinely different value
+    needs a list of allowed values, which is what allowed_values is for.
+    """
+    issues: list[DataIssue] = []
+
+    for field, rules in dataset_config.get("fields", {}).items():
+        if not rules.get("consistent_case"):
+            continue
+
+        spellings = Counter(
+            row.get(field, "").strip() for row in dataset.rows if row.get(field, "").strip()
+        )
+        preferred: dict[str, str] = {}
+        for spelling, _count in spellings.most_common():
+            preferred.setdefault(spelling.casefold(), spelling)
+
+        for row_number, row in enumerate(dataset.rows, start=2):
+            value = row.get(field, "").strip()
+            if not value:
+                continue
+            usual = preferred[value.casefold()]
+            if value != usual:
+                issues.append(
+                    DataIssue(
+                        dataset=dataset.name,
+                        rule="inconsistent_spelling",
+                        row_number=row_number,
+                        field=field,
+                        actual_value=value,
+                        message=(
+                            f"'{value}' is written differently from '{usual}', "
+                            f"which appears {spellings[usual]} times."
+                        ),
+                        severity="MEDIUM",
+                    )
+                )
 
     return issues
 
@@ -256,9 +426,11 @@ def validate_date(
     value: str,
     rules: dict[str, Any],
 ) -> list[DataIssue]:
+    date_format = rules.get("format", "%Y-%m-%d")
     try:
-        parsed_date = datetime.strptime(value, "%Y-%m-%d").date()
+        parsed_date = datetime.strptime(value, date_format).date()
     except ValueError:
+        label = DATE_FORMAT_LABELS.get(date_format, date_format)
         return [
             DataIssue(
                 dataset=dataset_name,
@@ -266,7 +438,7 @@ def validate_date(
                 row_number=row_number,
                 field=field,
                 actual_value=value,
-                message=f"Value '{value}' must use YYYY-MM-DD date format.",
+                message=f"Value '{value}' must use {label} date format.",
             )
         ]
 

@@ -5,58 +5,98 @@
  * Python starts or an audit runs. Nothing is sent to a server: the files
  * being checked stay on the visitor's computer.
  */
-import type { WorkerRequest, WorkerResponse } from "./protocol";
+import type { FileData, WorkerRequest, WorkerResponse } from "./protocol";
 
 const PYODIDE_VERSION = "0.29.5";
 const PYODIDE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 const ENGINE_URL = new URL(`${import.meta.env.BASE_URL}engine/`, self.location.origin);
+/** Excel support, fetched the first time somebody drops a workbook. Pinned. */
+const OPENPYXL = "openpyxl==3.1.5";
+/** Where a visitor's files go, in the worker's own in-memory file system. */
+const UPLOADS = "/work";
 
 interface Pyodide {
   loadPackage(name: string): Promise<void>;
   runPython(code: string): unknown;
+  runPythonAsync(code: string): Promise<unknown>;
   globals: { get(name: string): (...args: unknown[]) => string };
-  FS: { mkdirTree(path: string): void; writeFile(path: string, data: string): void };
+  FS: { mkdirTree(path: string): void; writeFile(path: string, data: string | Uint8Array): void };
 }
 
-// The bridge between JavaScript and the engine: runs an audit and hands back
-// the report, the engine's own HTML report, and every file's rows (so the UI
-// can show the data with the problem cells marked).
+// The bridge between JavaScript and the engine. Both entry points hand back
+// the report, the engine's own HTML report, and every dataset's rows as read
+// (so the UI can show the data with the problem cells marked).
 const BRIDGE = `
-import csv, json, sys
+import json, shutil, sys
 from pathlib import Path
 sys.path.insert(0, "/app")
-from dataguard.engine import load_config, run_audit
+from dataguard.engine import config_base_dir, load_config, load_dataset, run_config
+from dataguard.loaders import UnsupportedFileError
 from dataguard.reporting import render_html_report, to_report_dict
+
+UPLOAD_DESCRIPTION = (
+    "DataGuard checked these files using checks chosen from the data itself: the shape of "
+    "each file, duplicates, IDs, email addresses, dates, numbers and spelling."
+)
 
 def count_checks(config):
     checks = len(config.get("reconciliation_rules", []))
     for cfg in config.get("datasets", {}).values():
         checks += len(cfg.get("required_columns", [])) + (1 if cfg.get("primary_key") else 0)
-        checks += sum(len(rules) for rules in (cfg.get("fields") or {}).values())
+        checks += 1 if cfg.get("unique_rows") else 0
+        checks += sum(len([k for k in rules if k != "format"]) for rules in (cfg.get("fields") or {}).values())
         checks += len(cfg.get("relationships", [])) + len(cfg.get("row_rules", []))
     return checks
 
-def audit(rules_path):
-    path = Path(rules_path)
-    result = run_audit(path)
-    config = load_config(path)
-    base = path.parent.parent if path.parent.name == "rules" else path.parent
+def describe(config, base, result, description=None, suggested=False):
     datasets = {}
     for name, cfg in config.get("datasets", {}).items():
-        with (base / cfg["source"]).open(newline="", encoding="utf-8") as f:
-            rows = list(csv.reader(f))
-        datasets[name] = {"source": cfg["source"], "columns": rows[0] if rows else [], "rows": rows[1:]}
-    return json.dumps({
+        data = load_dataset(name, base / cfg["source"], cfg.get("sheet"))
+        datasets[name] = {
+            "source": cfg["source"],
+            "sheet": cfg.get("sheet"),
+            "readAs": data.read_as,
+            "columns": data.columns,
+            "rows": [[row.get(c, "") for c in data.columns] for row in data.rows],
+        }
+    out = {
         "report": to_report_dict(result),
-        "html": render_html_report(result),
+        "html": render_html_report(result, description) if description else render_html_report(result),
         "datasets": datasets,
         "checkCount": count_checks(config),
-    })
+    }
+    if suggested:
+        out["suggested"] = config
+    return json.dumps(out)
+
+def audit(rules_path):
+    path = Path(rules_path)
+    config = load_config(path)
+    base = config_base_dir(path)
+    return describe(config, base, run_config(config, base))
+
+def audit_files(folder, names_json):
+    from dataguard.infer import suggest_config
+    base = Path(folder)
+    try:
+        config = suggest_config([base / name for name in json.loads(names_json)], base)
+        return describe(config, base, run_config(config, base), UPLOAD_DESCRIPTION, suggested=True)
+    except UnsupportedFileError as error:
+        return json.dumps({"error": str(error)})
+    except Exception as error:  # the visitor's data, not the engine, is the likely cause
+        return json.dumps({"error": f"This file couldn't be checked ({type(error).__name__}: {error})."})
+
+def clear_uploads():
+    shutil.rmtree("${UPLOADS}", ignore_errors=True)
 `;
 
 const post = (msg: WorkerResponse) => self.postMessage(msg);
 
+/** A problem with the visitor's file, as opposed to the engine. */
+class FileProblem extends Error {}
+
 let booting: Promise<Pyodide> | null = null;
+let excel: Promise<void> | null = null;
 
 async function boot(): Promise<Pyodide> {
   post({ type: "progress", step: "python" });
@@ -83,18 +123,61 @@ async function boot(): Promise<Pyodide> {
   return py;
 }
 
+/** Fetches openpyxl once, the first time a workbook is checked. */
+function ensureExcel(py: Pyodide): Promise<void> {
+  excel ??= (async () => {
+    await py.loadPackage("micropip");
+    await py.runPythonAsync(`import micropip\nawait micropip.install("${OPENPYXL}")`);
+  })().catch((err: unknown) => {
+    excel = null;
+    throw new FileProblem(
+      `Excel support couldn't be loaded (${err instanceof Error ? err.message.split("\n").at(-1) : String(err)}). ` +
+        "Check your connection, or save the sheet as CSV and try that.",
+    );
+  });
+  return excel;
+}
+
+/** Writes the files into the worker's memory under safe, distinct names. */
+function stage(py: Pyodide, files: FileData[]): string[] {
+  py.globals.get("clear_uploads")();
+  py.FS.mkdirTree(UPLOADS);
+  const names: string[] = [];
+  for (const file of files) {
+    const base = file.name.replace(/[\\/:*?"<>|]/g, "_").trim() || "file.csv";
+    let name = base;
+    for (let n = 2; names.includes(name); n++) name = base.replace(/(\.[^.]*)?$/, ` (${n})$1`);
+    py.FS.writeFile(`${UPLOADS}/${name}`, new Uint8Array(file.data));
+    names.push(name);
+  }
+  return names;
+}
+
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const msg = event.data;
+  const id = msg.type === "init" ? undefined : msg.id;
   try {
     booting ??= boot();
     const py = await booting;
+    if (msg.type === "init") return;
+
+    const started = performance.now();
+    let out: Record<string, unknown>;
     if (msg.type === "run") {
-      const started = performance.now();
-      const out = JSON.parse(py.globals.get("audit")(`/app/${msg.rules}`));
-      post({ type: "result", id: msg.id, outcome: { ...out, durationMs: Math.round(performance.now() - started) } });
+      out = JSON.parse(py.globals.get("audit")(`/app/${msg.rules}`));
+    } else {
+      if (msg.files.some((f) => /\.xls[xm]$/i.test(f.name))) await ensureExcel(py);
+      const names = stage(py, msg.files);
+      out = JSON.parse(py.globals.get("audit_files")(UPLOADS, JSON.stringify(names)));
+      if (typeof out.error === "string") throw new FileProblem(out.error);
     }
+    post({ type: "result", id: msg.id, outcome: { ...(out as object), durationMs: Math.round(performance.now() - started) } as never });
   } catch (err) {
+    if (err instanceof FileProblem) {
+      post({ type: "error", id, message: err.message, kind: "file" });
+      return;
+    }
     booting = null; // let the next request try again from scratch
-    post({ type: "error", id: msg.type === "run" ? msg.id : undefined, message: err instanceof Error ? err.message : String(err) });
+    post({ type: "error", id, message: err instanceof Error ? err.message : String(err), kind: "engine" });
   }
 };

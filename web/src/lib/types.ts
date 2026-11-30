@@ -29,9 +29,39 @@ export interface Report {
 
 export interface Dataset {
   source: string;
+  /** The sheet, for a dataset read from an Excel workbook. */
+  sheet?: string;
+  /** How the file was read, e.g. "semicolon-separated, Windows-1252". */
+  readAs: string;
   columns: string[];
   /** Data rows only; rows[0] is spreadsheet row 2. */
   rows: string[][];
+}
+
+/** One field's rules, as a rules file (or the engine's suggestions) holds them. */
+export interface FieldRules {
+  required?: boolean;
+  type?: "decimal" | "date" | "email";
+  /** strptime format for a date, e.g. "%m/%d/%Y". */
+  format?: string;
+  min?: number;
+  not_future?: boolean;
+  allowed_values?: string[];
+  trim?: boolean;
+  consistent_case?: boolean;
+}
+
+export interface DatasetRules {
+  source: string;
+  sheet?: string;
+  primary_key?: string;
+  unique_rows?: boolean;
+  fields?: Record<string, FieldRules>;
+}
+
+/** A rules config: what the engine checked. */
+export interface RulesConfig {
+  datasets: Record<string, DatasetRules>;
 }
 
 /** Everything one audit run produces. */
@@ -42,5 +72,7 @@ export interface AuditOutcome {
   datasets: Record<string, Dataset>;
   /** How many individual checks the rules describe. */
   checkCount: number;
+  /** For a visitor's own files: the checks the engine chose from the data. */
+  suggested?: RulesConfig;
   durationMs: number;
 }

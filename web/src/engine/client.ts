@@ -9,6 +9,9 @@ import type { EngineStep, WorkerRequest, WorkerResponse } from "./protocol";
  */
 type Listener = (step: EngineStep) => void;
 
+/** The visitor's file couldn't be read: their problem to fix, not a crash. */
+export class FileProblem extends Error {}
+
 let worker: Worker | null = null;
 let step: EngineStep | null = null;
 let nextId = 1;
@@ -27,7 +30,7 @@ function ensureWorker(): Worker {
       pending.get(msg.id)?.resolve(msg.outcome);
       pending.delete(msg.id);
     } else if (msg.type === "error") {
-      const error = new Error(msg.message);
+      const error = msg.kind === "file" ? new FileProblem(msg.message) : new Error(msg.message);
       if (msg.id !== undefined) {
         pending.get(msg.id)?.reject(error);
         pending.delete(msg.id);
@@ -40,7 +43,15 @@ function ensureWorker(): Worker {
   return worker;
 }
 
-const send = (msg: WorkerRequest) => ensureWorker().postMessage(msg);
+const send = (msg: WorkerRequest, transfer: Transferable[] = []) => ensureWorker().postMessage(msg, transfer);
+
+function request(build: (id: number) => [WorkerRequest, Transferable[]]): Promise<AuditOutcome> {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    send(...build(id));
+  });
+}
 
 export const engine = {
   /** Starts Python in the background, if it isn't already. */
@@ -57,10 +68,14 @@ export const engine = {
   },
   /** Runs an audit with the given rules file (a path inside the engine folder). */
   run(rules: string): Promise<AuditOutcome> {
-    const id = nextId++;
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
-      send({ type: "run", id, rules });
-    });
+    return request((id) => [{ type: "run", id, rules }, []]);
+  },
+  /**
+   * Checks the visitor's own files, with checks the engine picks from the
+   * data. The bytes go to the worker on this computer and nowhere else.
+   */
+  async runFiles(files: File[]): Promise<AuditOutcome> {
+    const data = await Promise.all(files.map(async (f) => ({ name: f.name, data: await f.arrayBuffer() })));
+    return request((id) => [{ type: "runFiles", id, files: data }, data.map((d) => d.data)]);
   },
 };

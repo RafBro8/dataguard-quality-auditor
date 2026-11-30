@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
-import { engine } from "./engine/client";
+import { FileWarning, TriangleAlert } from "lucide-react";
+import { engine, FileProblem } from "./engine/client";
 import { SCENARIOS, type Scenario } from "./lib/scenarios";
+import { filesTitle } from "./lib/upload";
 import type { AuditOutcome } from "./lib/types";
 import { Footer, Header } from "./components/Chrome";
 import { RunningPanel } from "./components/RunningPanel";
 import { Home } from "./pages/Home";
 import { Results } from "./pages/Results";
 
+/** What is being checked: one of the samples, or the visitor's own files. */
+type Source = { kind: "sample"; scenario: Scenario } | { kind: "upload"; files: File[] };
+
 type View =
   | { kind: "home" }
-  | { kind: "running"; scenario: Scenario }
-  | { kind: "results"; scenario: Scenario; outcome: AuditOutcome }
-  | { kind: "error"; scenario: Scenario; message: string };
+  | { kind: "running"; source: Source }
+  | { kind: "results"; source: Source; outcome: AuditOutcome }
+  | { kind: "error"; source: Source; message: string; fileProblem: boolean };
+
+const titleOf = (source: Source): string => (source.kind === "sample" ? source.scenario.title : filesTitle(source.files));
 
 /** ?sample=messy opens straight on that sample's results, so a link to them works. */
 const sampleInUrl = (): Scenario | undefined => SCENARIOS.find((s) => s.id === new URLSearchParams(location.search).get("sample"));
@@ -23,29 +29,38 @@ export function App() {
   // Start Python in the background straight away, so a click is quick.
   useEffect(() => engine.preload(), []);
 
-  const run = useCallback(async (scenario: Scenario, push = true) => {
-    setView({ kind: "running", scenario });
-    if (push) history.pushState(null, "", `?sample=${scenario.id}`);
+  const run = useCallback(async (source: Source, push = true) => {
+    setView({ kind: "running", source });
+    if (push) {
+      // A sample gets a shareable link. Somebody's own files never go in the
+      // address bar, but Back should still return to the start.
+      history.pushState(null, "", source.kind === "sample" ? `?sample=${source.scenario.id}` : `${location.pathname}#results`);
+    }
     try {
-      const outcome = await engine.run(scenario.rules);
-      setView({ kind: "results", scenario, outcome });
+      const outcome = source.kind === "sample" ? await engine.run(source.scenario.rules) : await engine.runFiles(source.files);
+      setView({ kind: "results", source, outcome });
       window.scrollTo({ top: 0 });
     } catch (err) {
-      setView({ kind: "error", scenario, message: err instanceof Error ? err.message : String(err) });
+      setView({
+        kind: "error",
+        source,
+        message: err instanceof Error ? err.message : String(err),
+        fileProblem: err instanceof FileProblem,
+      });
     }
   }, []);
 
   const goHome = useCallback(() => {
-    if (location.search) history.pushState(null, "", location.pathname + location.hash);
+    if (location.search || location.hash) history.pushState(null, "", location.pathname);
     setView({ kind: "home" });
   }, []);
 
   useEffect(() => {
     const fromUrl = sampleInUrl();
-    if (fromUrl) void run(fromUrl, false);
+    if (fromUrl) void run({ kind: "sample", scenario: fromUrl }, false);
     const onPop = () => {
       const s = sampleInUrl();
-      if (s) void run(s, false);
+      if (s) void run({ kind: "sample", scenario: s }, false);
       else setView({ kind: "home" });
     };
     window.addEventListener("popstate", onPop);
@@ -57,31 +72,59 @@ export function App() {
       <Header onHome={goHome} />
       <div className="flex-1">
         {view.kind === "results" ? (
-          <Results scenario={view.scenario} outcome={view.outcome} onBack={goHome} onRerun={() => run(view.scenario, false)} />
+          <Results
+            title={titleOf(view.source)}
+            backLabel={view.source.kind === "sample" ? "All samples" : "Start again"}
+            outcome={view.outcome}
+            onBack={goHome}
+            onRerun={() => run(view.source, false)}
+          />
         ) : (
-          <Home onRun={(s) => run(s)} />
+          <Home onRun={(scenario) => run({ kind: "sample", scenario })} onFiles={(files) => run({ kind: "upload", files })} />
         )}
       </div>
       <Footer />
-      {view.kind === "running" && <RunningPanel title={view.scenario.title} />}
+      {view.kind === "running" && <RunningPanel title={titleOf(view.source)} />}
       {view.kind === "error" && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/30 p-4 backdrop-blur-sm" role="alertdialog" aria-label="The audit couldn't run">
+        <div
+          className="fixed inset-0 z-40 grid place-items-center bg-slate-900/30 p-4 backdrop-blur-sm"
+          role="alertdialog"
+          aria-label={view.fileProblem ? "This file couldn't be checked" : "The audit couldn't run"}
+        >
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-rose-600">
-              <TriangleAlert className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 text-lg font-semibold">The audit couldn't run</h2>
-            <p className="mt-1 text-sm text-slate-600">
-              The checker didn't start in this browser. Check your connection and try again; it needs to download once.
-            </p>
-            <p className="mt-3 rounded-lg bg-slate-50 p-3 font-mono text-xs break-words text-slate-500">{view.message}</p>
+            {view.fileProblem ? (
+              <>
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600">
+                  <FileWarning className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 className="mt-4 text-lg font-semibold">This file couldn't be checked</h2>
+                <p className="mt-1 text-sm text-slate-600">{view.message}</p>
+              </>
+            ) : (
+              <>
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-rose-600">
+                  <TriangleAlert className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 className="mt-4 text-lg font-semibold">The audit couldn't run</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  The checker didn't start in this browser. Check your connection and try again; it needs to download once.
+                </p>
+                <p className="mt-3 rounded-lg bg-slate-50 p-3 font-mono text-xs break-words text-slate-500">{view.message}</p>
+              </>
+            )}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={goHome} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
-                Back
+                {view.fileProblem ? "Choose another file" : "Back"}
               </button>
-              <button type="button" onClick={() => run(view.scenario, false)} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
-                Try again
-              </button>
+              {!view.fileProblem && (
+                <button
+                  type="button"
+                  onClick={() => run(view.source, false)}
+                  className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                >
+                  Try again
+                </button>
+              )}
             </div>
           </div>
         </div>

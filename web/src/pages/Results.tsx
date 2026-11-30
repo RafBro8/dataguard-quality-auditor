@@ -1,25 +1,27 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, CircleCheck, Download, FileJson, ListFilter, RotateCcw, Table2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleCheck, ClipboardCheck, Download, FileJson, ListFilter, RotateCcw, Table2, TriangleAlert } from "lucide-react";
 import { countBy, datasetLabel, NO_FILTERS, type IssueFilters } from "../lib/analysis";
 import { downloadText, reportName } from "../lib/download";
 import { ruleInfo, SEVERITIES, SEVERITY_LABEL } from "../lib/rules";
-import type { Scenario } from "../lib/scenarios";
 import type { AuditOutcome, Issue } from "../lib/types";
 import { Card, ScoreRing, SEVERITY_STYLE } from "../components/ui";
 import { IssueList } from "../components/results/IssueList";
 import { IssueDrawer } from "../components/results/IssueDrawer";
 import { DataView } from "../components/results/DataView";
+import { ChecksView } from "../components/results/ChecksView";
 
 interface Props {
-  scenario: Scenario;
+  title: string;
+  /** Where the back link goes, in words: "All samples" or "Start again". */
+  backLabel: string;
   outcome: AuditOutcome;
   onBack: () => void;
   onRerun: () => void;
 }
 
-type Tab = "issues" | "data";
+type Tab = "issues" | "data" | "checks";
 
-export function Results({ scenario, outcome, onBack, onRerun }: Props) {
+export function Results({ title, backLabel, outcome, onBack, onRerun }: Props) {
   const { report, datasets } = outcome;
   const issues = report.issues;
   const passed = report.status === "PASSED";
@@ -31,7 +33,8 @@ export function Results({ scenario, outcome, onBack, onRerun }: Props) {
   const byFile = useMemo(() => countBy(issues, (i) => i.dataset), [issues]);
   const byRule = useMemo(() => countBy(issues, (i) => i.rule), [issues]);
   const fileCount = Object.keys(datasets).length;
-  const name = reportName(scenario.title, new Date(report.generatedAt));
+  const name = reportName(title, new Date(report.generatedAt));
+  const suggested = outcome.suggested;
 
   const showFiltered = (f: Partial<IssueFilters>) => {
     setFilters({ ...NO_FILTERS, ...f });
@@ -46,11 +49,11 @@ export function Results({ scenario, outcome, onBack, onRerun }: Props) {
         <div>
           <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            All samples
+            {backLabel}
           </button>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{scenario.title}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight break-words sm:text-3xl">{title}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {report.rowsChecked} rows in {fileCount} files, against {outcome.checkCount} checks, in{" "}
+            {report.rowsChecked} {report.rowsChecked === 1 ? "row" : "rows"} in {fileCount} {fileCount === 1 ? "file" : "files"}, against {outcome.checkCount} checks, in{" "}
             {outcome.durationMs < 1000 ? `${outcome.durationMs} ms` : `${(outcome.durationMs / 1000).toFixed(1)} s`}
           </p>
         </div>
@@ -95,7 +98,9 @@ export function Results({ scenario, outcome, onBack, onRerun }: Props) {
           <p className="text-lg font-bold">{passed ? "Ready to use" : "Not ready to use yet"}</p>
           <p className="mt-0.5 text-sm opacity-80">
             {passed
-              ? "Every row in every file passed every check."
+              ? suggested
+                ? "None of the problems DataGuard looked for turned up. See What we checked for the full list."
+                : "Every row in every file passed every check."
               : `${report.issueCount} ${report.issueCount === 1 ? "problem needs" : "problems need"} fixing first. Start with the critical ones: they break imports and links between files.`}
           </p>
         </div>
@@ -173,6 +178,7 @@ export function Results({ scenario, outcome, onBack, onRerun }: Props) {
           {[
             { id: "issues" as const, label: "Problems", icon: ListFilter, count: issues.length },
             { id: "data" as const, label: "Data", icon: Table2, count: null },
+            ...(suggested ? [{ id: "checks" as const, label: "What we checked", icon: ClipboardCheck, count: null }] : []),
           ].map(({ id, label, icon: Icon, count }) => (
             <button
               key={id}
@@ -193,6 +199,8 @@ export function Results({ scenario, outcome, onBack, onRerun }: Props) {
         <div className="mt-5" role="tabpanel">
           {tab === "issues" ? (
             <IssueList issues={issues} filters={filters} onFilters={setFilters} onSelect={setSelected} />
+          ) : tab === "checks" && suggested ? (
+            <ChecksView rules={suggested} datasets={datasets} />
           ) : (
             <DataView datasets={datasets} issues={issues} focus={focus} onSelect={setSelected} />
           )}

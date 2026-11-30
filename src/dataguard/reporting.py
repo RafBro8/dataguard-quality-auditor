@@ -44,7 +44,13 @@ def to_report_dict(result: AuditResult) -> dict[str, object]:
     }
 
 
-def render_html_report(result: AuditResult) -> str:
+SAMPLE_DESCRIPTION = (
+    "Automated validation checked ecommerce customer, product, order, and shipment data "
+    "for schema and business-rule issues."
+)
+
+
+def render_html_report(result: AuditResult, description: str = SAMPLE_DESCRIPTION) -> str:
     severity_counts = Counter(issue.severity for issue in result.issues)
     dataset_counts = Counter(issue.dataset for issue in result.issues)
     status_class = "failed" if result.failed else "passed"
@@ -95,7 +101,7 @@ def render_html_report(result: AuditResult) -> str:
       <div>
         <div class="eyebrow">DataGuard Quality Auditor</div>
         <h1>Audit status: {escape(result.status)}</h1>
-        <p>Automated validation checked ecommerce customer, product, order, and shipment data for schema and business-rule issues.</p>
+        <p>{escape(description)}</p>
       </div>
       <div class="score {status_class}">
         <span>Quality score</span>

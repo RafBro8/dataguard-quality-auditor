@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { ComponentType, CSSProperties } from "react";
 import { SAMPLE_FILES, SCENARIOS, type Scenario } from "../lib/scenarios";
+import { UploadCard } from "../components/UploadCard";
 import { Card } from "../components/ui";
 
 const CHECKS: { icon: ComponentType<{ className?: string }>; title: string; text: string; tone: string }[] = [
@@ -119,7 +120,7 @@ function MiniTable({ messy }: { messy: boolean }) {
   );
 }
 
-export function Home({ onRun }: { onRun: (s: Scenario) => void }) {
+export function Home({ onRun, onFiles }: { onRun: (s: Scenario) => void; onFiles: (files: File[]) => void }) {
   return (
     <main>
       {/* Hero: one message, one action */}
@@ -134,13 +135,21 @@ export function Home({ onRun }: { onRun: (s: Scenario) => void }) {
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
             DataGuard checks your spreadsheets and CSV exports and tells you exactly which row and cell to fix.
           </p>
-          <a
-            href="#samples"
-            className="mt-9 inline-flex items-center gap-2 rounded-xl bg-linear-to-b from-teal-600 to-teal-700 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-teal-700/30 ring-1 ring-teal-700 transition hover:-translate-y-px hover:shadow-xl hover:shadow-teal-700/35"
-          >
-            Try it on sample data
-            <ArrowDown className="h-4 w-4" aria-hidden="true" />
-          </a>
+          <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a
+              href="#samples"
+              className="inline-flex items-center gap-2 rounded-xl bg-linear-to-b from-teal-600 to-teal-700 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-teal-700/30 ring-1 ring-teal-700 transition hover:-translate-y-px hover:shadow-xl hover:shadow-teal-700/35"
+            >
+              Try it on sample data
+              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            </a>
+            <a
+              href="#your-files"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-teal-800 shadow-sm ring-1 ring-teal-200 transition hover:-translate-y-px hover:bg-teal-50"
+            >
+              Check your own file
+            </a>
+          </div>
           <p className="mt-4 text-sm text-slate-500">
             <Lock className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />
             Runs in your browser. Your data never leaves your computer.
@@ -195,6 +204,13 @@ export function Home({ onRun }: { onRun: (s: Scenario) => void }) {
               </Card>
             );
           })}
+        </div>
+        <div id="your-files" className="mt-14 scroll-mt-24">
+          <div className="mx-auto mb-6 max-w-2xl text-center">
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Or check your own</h2>
+            <p className="mt-2 text-slate-600">No setup and no rules to write: DataGuard reads your file and picks the checks that fit it.</p>
+          </div>
+          <UploadCard onFiles={onFiles} />
         </div>
       </section>
 

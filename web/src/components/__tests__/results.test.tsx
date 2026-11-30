@@ -17,6 +17,7 @@ const ISSUES: Issue[] = [
 const DATASETS: Record<string, Dataset> = {
   customers: {
     source: "data/customers.csv",
+    readAs: "comma-separated, UTF-8",
     columns: ["customer_id", "email", "created_at"],
     rows: [
       ["CUST-001", "ava@example.com", "2026-01-12"],
@@ -87,5 +88,56 @@ describe("DataView", () => {
     await user.click(futureDate);
     expect(onSelect).toHaveBeenCalledWith(ISSUES[2]);
     expect(screen.getByRole("rowheader", { name: /5/ })).toBeInTheDocument();
+  });
+});
+
+describe("UploadCard", () => {
+  it("passes good files on, and explains a file it can't take", async () => {
+    const { UploadCard } = await import("../UploadCard");
+    const onFiles = vi.fn();
+    const user = userEvent.setup({ applyAccept: false });
+    render(<UploadCard onFiles={onFiles} />);
+    const input = screen.getByLabelText("Choose CSV or Excel files to check");
+
+    await user.upload(input, new File(["a"], "prices.xls"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/save it as \.xlsx/);
+    expect(onFiles).not.toHaveBeenCalled();
+
+    const good = new File(["a,b\n1,2\n"], "customers.csv");
+    await user.upload(input, good);
+    expect(onFiles).toHaveBeenCalledWith([good]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("DataView with a large file", () => {
+  it("draws the first rows and every problem row, and says what it skipped", async () => {
+    const { ROW_LIMIT } = await import("../results/DataView");
+    const rows = Array.from({ length: ROW_LIMIT + 50 }, (_, i) => [`ID-${i}`]);
+    const big: Record<string, Dataset> = { big: { source: "big.csv", readAs: "comma-separated, UTF-8", columns: ["id"], rows } };
+    const lateRow = ROW_LIMIT + 30; // a data row past the limit, with a problem
+    const issue: Issue = { dataset: "big", rule: "duplicate_row", message: "Row is an exact copy.", severity: "HIGH", row_number: lateRow + 2, field: null, actual_value: null };
+
+    render(<DataView datasets={big} issues={[issue]} focus={null} onSelect={() => {}} />);
+
+    expect(screen.getByText(`ID-${ROW_LIMIT - 1}`)).toBeInTheDocument();
+    expect(screen.queryByText(`ID-${ROW_LIMIT}`)).not.toBeInTheDocument();
+    expect(screen.getByText(`ID-${lateRow}`)).toBeInTheDocument();
+    expect(screen.getByText("30 rows with no problems not shown")).toBeInTheDocument();
+  });
+});
+
+describe("ChecksView", () => {
+  it("lists the checks chosen for each file and how it was read", async () => {
+    const { ChecksView } = await import("../results/ChecksView");
+    render(
+      <ChecksView
+        rules={{ datasets: { customers: { source: "data/customers.csv", unique_rows: true, fields: { email: { type: "email" } } } } }}
+        datasets={DATASETS}
+      />,
+    );
+    expect(screen.getByText("No row is an exact copy of another.")).toBeInTheDocument();
+    expect(screen.getByText("email looks like an email address, where filled in.")).toBeInTheDocument();
+    expect(screen.getByText(/read as comma-separated, UTF-8/)).toBeInTheDocument();
   });
 });
