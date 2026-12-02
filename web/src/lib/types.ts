@@ -81,6 +81,6 @@ export interface AuditOutcome {
   rules?: RulesConfig;
   rulesYaml?: string;
   /** Where those rules came from. */
-  rulesOrigin?: "suggested" | "custom" | "file";
+  rulesOrigin?: "suggested" | "custom" | "file" | "sample" | "sample-edited";
   durationMs: number;
 }

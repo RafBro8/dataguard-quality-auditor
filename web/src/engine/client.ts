@@ -97,9 +97,12 @@ export const engine = {
     phaseListeners.add(listener);
     return () => phaseListeners.delete(listener);
   },
-  /** Runs an audit with the given rules file (a path inside the engine folder). */
-  run(rules: string): Promise<AuditOutcome> {
-    return request((id) => [{ type: "run", id, rules }, []]);
+  /**
+   * Runs a sample with its rules file (a path inside the engine folder), or
+   * with the visitor's edited version of those rules (YAML or JSON).
+   */
+  run(rules: string, rulesText?: string): Promise<AuditOutcome> {
+    return request((id) => [{ type: "run", id, rules, rulesText }, []]);
   },
   /**
    * Checks the visitor's own files: with the given rules (YAML or JSON), or

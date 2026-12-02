@@ -201,3 +201,38 @@ describe("RuleEditor", () => {
     expect(onRun).toHaveBeenCalledWith("datasets:\n  customers:\n    source: customers.csv\n");
   });
 });
+
+describe("ChecksView for a sample", () => {
+  it("invites changing the rules, and offers the way back once they are changed", async () => {
+    const { ChecksView } = await import("../results/ChecksView");
+    const rules = { datasets: { customers: { source: "data/customers.csv", primary_key: "customer_id" } } };
+    const onReset = vi.fn();
+    const { rerender } = render(<ChecksView rules={rules} rulesYaml="datasets: {}" origin="sample" onRun={async () => null} datasets={DATASETS} />);
+
+    expect(screen.getByRole("button", { name: "Change the rules" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Back to the sample/ })).not.toBeInTheDocument();
+
+    rerender(<ChecksView rules={rules} rulesYaml="datasets: {}" origin="sample-edited" onRun={async () => null} onReset={onReset} datasets={DATASETS} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Back to the sample's rules" }));
+    expect(onReset).toHaveBeenCalled();
+  });
+});
+
+describe("ChecksView change summary", () => {
+  it("says how many problems a change removed or added, and which", async () => {
+    const { ChecksView } = await import("../results/ChecksView");
+    const removed = ISSUES[2]; // the future date
+    render(
+      <ChecksView
+        rules={{ datasets: { customers: { source: "data/customers.csv" } } }}
+        rulesYaml="datasets: {}"
+        origin="sample-edited"
+        onRun={async () => null}
+        datasets={DATASETS}
+        change={{ removed: [removed], added: [], before: 3, after: 2 }}
+      />,
+    );
+    expect(screen.getByText("Your change: 1 fewer problem (3 → 2).")).toBeInTheDocument();
+    expect(screen.getByText('Customers, row 5, created_at "2035-01-01": Date in the future')).toBeInTheDocument();
+  });
+});

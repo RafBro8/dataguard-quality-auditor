@@ -11,7 +11,8 @@ export interface FileData {
 
 export type WorkerRequest =
   | { type: "init" }
-  | { type: "run"; id: number; rules: string }
+  /** rules: a sample's rules file; rulesText: the visitor's edit of it, to run instead. */
+  | { type: "run"; id: number; rules: string; rulesText?: string }
   /** rules: YAML or JSON to check with; leave out to use a dropped-in rules file or the suggestions. */
   | { type: "runFiles"; id: number; files: FileData[]; rules?: string };
 

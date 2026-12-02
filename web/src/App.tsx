@@ -3,6 +3,7 @@ import { FileWarning, TriangleAlert } from "lucide-react";
 import { engine, FileProblem, RulesProblem } from "./engine/client";
 import { SCENARIOS, type Scenario } from "./lib/scenarios";
 import { filesTitle } from "./lib/upload";
+import { diffIssues, type IssueChange } from "./lib/analysis";
 import type { AuditOutcome } from "./lib/types";
 import { Footer, Header } from "./components/Chrome";
 import { RunningPanel } from "./components/RunningPanel";
@@ -10,15 +11,16 @@ import { Home } from "./pages/Home";
 import { Results } from "./pages/Results";
 
 /**
- * What is being checked: one of the samples, or the visitor's own files
- * (with the rules they edited, once they have).
+ * What is being checked: one of the samples or the visitor's own files,
+ * with the rules they edited once they have.
  */
-type Source = { kind: "sample"; scenario: Scenario } | { kind: "upload"; files: File[]; rules?: string };
+type Source = { kind: "sample"; scenario: Scenario; rules?: string } | { kind: "upload"; files: File[]; rules?: string };
 
 type View =
   | { kind: "home" }
   | { kind: "running"; source: Source }
-  | { kind: "results"; source: Source; outcome: AuditOutcome }
+  /** change: what the last edit to the rules did, compared with the run before it. */
+  | { kind: "results"; source: Source; outcome: AuditOutcome; change?: IssueChange }
   | { kind: "error"; source: Source; message: string; fileProblem: boolean };
 
 const titleOf = (source: Source): string => (source.kind === "sample" ? source.scenario.title : filesTitle(source.files));
@@ -41,7 +43,7 @@ export function App() {
     }
     try {
       const outcome =
-        source.kind === "sample" ? await engine.run(source.scenario.rules) : await engine.runFiles(source.files, source.rules);
+        source.kind === "sample" ? await engine.run(source.scenario.rules, source.rules) : await engine.runFiles(source.files, source.rules);
       setView({ kind: "results", source, outcome });
       window.scrollTo({ top: 0 });
     } catch (err) {
@@ -58,14 +60,16 @@ export function App() {
   }, []);
 
   /**
-   * Runs the same files with edited rules, staying on the results page.
-   * Resolves to the problems with the rules, or null once the new results
-   * are showing.
+   * Runs the same files or sample with edited rules, staying on the results
+   * page. Resolves to the problems with the rules, or null once the new
+   * results are showing.
    */
-  const runRules = useCallback(async (files: File[], rules: string): Promise<string[] | null> => {
+  const runRules = useCallback(async (source: Source, rules: string, previous: AuditOutcome): Promise<string[] | null> => {
     try {
-      const outcome = await engine.runFiles(files, rules);
-      setView({ kind: "results", source: { kind: "upload", files, rules }, outcome });
+      const outcome =
+        source.kind === "sample" ? await engine.run(source.scenario.rules, rules) : await engine.runFiles(source.files, rules);
+      const change = diffIssues(previous.report.issues, outcome.report.issues);
+      setView({ kind: "results", source: { ...source, rules }, outcome, change });
       return null;
     } catch (err) {
       if (err instanceof RulesProblem) return err.problems;
@@ -101,7 +105,9 @@ export function App() {
             outcome={view.outcome}
             onBack={goHome}
             onRerun={() => run(view.source, false)}
-            onRunRules={view.source.kind === "upload" ? (rules) => runRules((view.source as { files: File[] }).files, rules) : undefined}
+            onRunRules={(rules) => runRules(view.source, rules, view.outcome)}
+            change={view.change}
+            onResetRules={view.source.kind === "sample" && view.source.rules ? () => run({ kind: "sample", scenario: (view.source as { scenario: Scenario }).scenario }, false) : undefined}
           />
         ) : (
           <Home onRun={(scenario) => run({ kind: "sample", scenario })} onFiles={(files) => run({ kind: "upload", files })} />

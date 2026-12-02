@@ -67,11 +67,40 @@ def describe(config, base, result, description=None):
     }
     return json.dumps(out)
 
-def audit(rules_path):
+def audit(rules_path, rules_text=None):
+    """Runs a sample: with its own rules file, or with the visitor's edit of
+    it ("try breaking a rule"). Edited rules are checked first, the same way
+    a visitor's rules for their own files are."""
+    from dataguard.rulesfile import RulesError, check_rules, dump_rules, parse_rules
     path = Path(rules_path)
-    config = load_config(path)
     base = config_base_dir(path)
-    return describe(config, base, run_config(config, base))
+    try:
+        if rules_text is None:
+            config, origin = load_config(path), "sample"
+            yaml_text = path.read_text(encoding="utf-8")  # as written, comments and all
+        else:
+            config, origin = parse_rules(rules_text), "sample-edited"
+            problems = check_rules(config)
+            if not problems:
+                missing = [
+                    f"{name}: the sample has no file called {cfg['source']}."
+                    for name, cfg in config["datasets"].items()
+                    if not (base / cfg["source"]).is_file()
+                ]
+                problems = missing or check_rules(config, {
+                    name: load_dataset(name, base / cfg["source"], cfg.get("sheet")).columns
+                    for name, cfg in config["datasets"].items()
+                })
+            if problems:
+                raise RulesError(problems)
+            # Rules typed in the YAML view keep the visitor's own wording;
+            # rules from the column form arrive as JSON and are written out.
+            yaml_text = dump_rules(config) if rules_text.lstrip().startswith("{") else rules_text
+        out = json.loads(describe(config, base, run_config(config, base)))
+        out.update({"rules": config, "rulesYaml": yaml_text, "rulesOrigin": origin})
+        return json.dumps(out)
+    except RulesError as error:
+        return json.dumps({"ruleErrors": error.problems})
 
 def say(text):
     """A progress line for the running panel, posted while Python keeps working."""
@@ -208,7 +237,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     const started = performance.now();
     let out: Record<string, unknown>;
     if (msg.type === "run") {
-      out = JSON.parse(py.globals.get("audit")(`/app/${msg.rules}`));
+      out = JSON.parse(py.globals.get("audit")(`/app/${msg.rules}`, msg.rulesText));
+      if (Array.isArray(out.ruleErrors)) throw new RulesProblem(out.ruleErrors as string[]);
     } else {
       if (msg.files.some((f) => /\.xls[xm]$/i.test(f.name))) await ensureExcel(py);
       const names = stage(py, msg.files);

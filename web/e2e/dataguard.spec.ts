@@ -132,3 +132,30 @@ test.describe("on a phone", () => {
     expect(overflow, "the page scrolls sideways by this many pixels").toBe(0);
   });
 });
+
+test("changing a sample's rules shows which problems that changes, and can be undone", async ({ page }) => {
+  await page.goto("/?sample=messy");
+  await problems(page, 16);
+
+  await openChecks(page);
+  await expect(page.getByText("The data stays the same", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Change the rules" }).click();
+  await page.getByRole("tab", { name: /Rules file/ }).click();
+  // The sample's own file, comments and all: allow UNKNOWN as a customer status.
+  const yaml = page.getByLabel("Rules file");
+  const original = await yaml.inputValue();
+  expect(original).toContain("reconciliation_rules:");
+  await yaml.fill(original.replace("          - INACTIVE", "          - INACTIVE\n          - UNKNOWN"));
+  await page.getByRole("button", { name: "Run with these checks" }).click();
+
+  await problems(page, 15);
+  await expect(page.getByText("You've changed this sample's rules.", { exact: false })).toBeVisible();
+  // ...and says exactly which problem the change took away.
+  const summary = page.getByRole("status").filter({ hasText: "Your change" });
+  await expect(summary).toContainText("Your change: 1 fewer problem (16 → 15).");
+  await expect(summary).toContainText("No longer flagged");
+  await expect(summary).toContainText('Customers, row 5, status "UNKNOWN": Unexpected value');
+
+  await page.getByRole("button", { name: "Back to the sample's rules" }).click();
+  await problems(page, 16);
+});

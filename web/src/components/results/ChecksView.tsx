@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Check, Download, FileCog, PencilLine, Sparkles } from "lucide-react";
-import { datasetLabel } from "../../lib/analysis";
+import { Check, Download, FileCog, FlaskConical, PencilLine, RotateCcw, Sparkles } from "lucide-react";
+import { datasetLabel, type IssueChange } from "../../lib/analysis";
+import { ruleInfo } from "../../lib/rules";
 import { describeChecks } from "../../lib/checks";
 import { downloadText } from "../../lib/download";
-import type { AuditOutcome, Dataset, RulesConfig } from "../../lib/types";
+import type { AuditOutcome, Dataset, Issue, RulesConfig } from "../../lib/types";
 import { Card } from "../ui";
 import { RuleEditor } from "./RuleEditor";
 
@@ -14,6 +15,10 @@ interface Props {
   datasets: Record<string, Dataset>;
   /** Runs the same files with new rules: problems to show, or null when it ran. */
   onRun: (rules: string) => Promise<string[] | null>;
+  /** For an edited sample: back to the sample's own rules. */
+  onReset?: () => void;
+  /** What the last change to the rules did to the results, if there was one. */
+  change?: IssueChange;
 }
 
 const ORIGIN = {
@@ -23,6 +28,14 @@ const ORIGIN = {
   },
   custom: { icon: PencilLine, text: "You've edited these checks. Download them to run exactly the same checks on next month's file." },
   file: { icon: FileCog, text: "These checks came from the rules file you dropped in with your data." },
+  sample: {
+    icon: FlaskConical,
+    text: "These are the rules this sample is checked against. The data stays the same: change what counts as a problem, run it again, and see which problems appear or disappear.",
+  },
+  "sample-edited": {
+    icon: PencilLine,
+    text: "You've changed this sample's rules. The results above are from your version; go back to the original whenever you like.",
+  },
 } as const;
 
 /**
@@ -32,7 +45,7 @@ const ORIGIN = {
  * list is shown in full; and since an automatic guess will sometimes be
  * wrong about a column, changing it is one click from reading it.
  */
-export function ChecksView({ rules, rulesYaml, origin, datasets, onRun }: Props) {
+export function ChecksView({ rules, rulesYaml, origin, datasets, onRun, onReset, change }: Props) {
   const [editing, setEditing] = useState(false);
 
   if (editing) {
@@ -56,6 +69,7 @@ export function ChecksView({ rules, rulesYaml, origin, datasets, onRun }: Props)
 
   return (
     <div>
+      {change && <ChangeSummary change={change} />}
       <div className="flex flex-col gap-4 rounded-2xl bg-teal-50/70 p-4 text-sm text-teal-950 ring-1 ring-teal-100 sm:flex-row sm:items-center">
         <Icon className="hidden h-4 w-4 shrink-0 text-teal-700 sm:block" aria-hidden="true" />
         <p className="flex-1">{text}</p>
@@ -66,8 +80,18 @@ export function ChecksView({ rules, rulesYaml, origin, datasets, onRun }: Props)
             className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
           >
             <PencilLine className="h-4 w-4" aria-hidden="true" />
-            Edit checks
+            {origin === "sample" || origin === "sample-edited" ? "Change the rules" : "Edit checks"}
           </button>
+          {onReset && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-teal-900 ring-1 ring-teal-200 hover:bg-teal-50"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Back to the sample's rules
+            </button>
+          )}
           <button
             type="button"
             onClick={() => downloadText("dataguard-rules.yml", rulesYaml, "text/yaml")}
@@ -109,6 +133,53 @@ export function ChecksView({ rules, rulesYaml, origin, datasets, onRun }: Props)
           Plus {across} {across === 1 ? "rule that checks totals" : "rules that check totals"} across files, which you can see and change in the rules file view.
         </p>
       )}
+    </div>
+  );
+}
+
+/** How many problems a list shows before "and N more". */
+const SHOWN = 6;
+
+/** "Products, row 3, price -5.00: Number too low" */
+function describeIssue(i: Issue): string {
+  const where = [datasetLabel(i.dataset), i.row_number ? `row ${i.row_number}` : null, i.field].filter(Boolean).join(", ");
+  const value = i.actual_value ? ` "${i.actual_value}"` : "";
+  return `${where}${value}: ${ruleInfo(i.rule).title}`;
+}
+
+/**
+ * What the last change to the rules did. The data didn't change, so the
+ * point of changing a rule is which problems appear or disappear; without
+ * this, all a visitor sees is one number going from 16 to 15.
+ */
+function ChangeSummary({ change }: { change: IssueChange }) {
+  const { removed, added, before, after } = change;
+  const diff = after - before;
+  const headline =
+    removed.length === 0 && added.length === 0
+      ? `Your change didn't alter the results: the same ${after} ${after === 1 ? "problem is" : "problems are"} flagged.`
+      : diff === 0
+        ? `Your change swapped which problems are flagged (still ${after}).`
+        : `Your change: ${Math.abs(diff)} ${diff < 0 ? "fewer" : "more"} ${Math.abs(diff) === 1 ? "problem" : "problems"} (${before} → ${after}).`;
+  const list = (title: string, items: Issue[], tone: string) =>
+    items.length > 0 && (
+      <div className="mt-3">
+        <p className={`text-xs font-semibold tracking-wide uppercase ${tone}`}>{title}</p>
+        <ul className="mt-1 space-y-1">
+          {items.slice(0, SHOWN).map((i, n) => (
+            <li key={n} className="text-sm text-slate-700">
+              {describeIssue(i)}
+            </li>
+          ))}
+          {items.length > SHOWN && <li className="text-sm text-slate-500">and {items.length - SHOWN} more</li>}
+        </ul>
+      </div>
+    );
+  return (
+    <div role="status" className="mb-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <p className="font-semibold">{headline}</p>
+      {list("No longer flagged", removed, "text-emerald-700")}
+      {list("Newly flagged", added, "text-rose-700")}
     </div>
   );
 }

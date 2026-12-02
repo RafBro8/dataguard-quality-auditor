@@ -88,3 +88,40 @@ export function datasetNoun(datasets: Record<string, { sheet?: string | null }>)
   if (sheets === all.length) return { one: "sheet", many: "sheets", label: "Sheets checked" };
   return { one: "file or sheet", many: "files and sheets", label: "Files and sheets" };
 }
+
+/** What a change to the rules did to the results. */
+export interface IssueChange {
+  /** Flagged before, not any more. */
+  removed: Issue[];
+  /** Flagged now, not before. */
+  added: Issue[];
+  before: number;
+  after: number;
+}
+
+/**
+ * Compares two runs of the same data with different rules. The data hasn't
+ * changed, so a problem is "the same problem" when it is the same check on
+ * the same cell (or row, or file): message wording is left out of it.
+ * Counted, not just matched, so two identical problems on one row stay two.
+ */
+export function diffIssues(before: Issue[], after: Issue[]): IssueChange {
+  const key = (i: Issue) => [i.dataset, i.rule, i.row_number ?? "", i.field ?? "", i.actual_value ?? ""].join("\u0000");
+  const left = new Map<string, number>();
+  for (const i of after) left.set(key(i), (left.get(key(i)) ?? 0) + 1);
+  const removed: Issue[] = [];
+  for (const i of before) {
+    const n = left.get(key(i)) ?? 0;
+    if (n > 0) left.set(key(i), n - 1);
+    else removed.push(i);
+  }
+  const seen = new Map<string, number>();
+  for (const i of before) seen.set(key(i), (seen.get(key(i)) ?? 0) + 1);
+  const added: Issue[] = [];
+  for (const i of after) {
+    const n = seen.get(key(i)) ?? 0;
+    if (n > 0) seen.set(key(i), n - 1);
+    else added.push(i);
+  }
+  return { removed, added, before: before.length, after: after.length };
+}

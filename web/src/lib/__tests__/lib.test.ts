@@ -91,3 +91,19 @@ describe("datasetNoun", () => {
     expect(datasetNoun({ a: {}, b: { sheet: "Staff" } }).many).toBe("files and sheets");
   });
 });
+
+describe("diffIssues", () => {
+  it("names the problems a rule change removed and added, counting repeats", async () => {
+    const { diffIssues } = await import("../analysis");
+    const issue = (rule: string, row: number, value = "x") =>
+      ({ dataset: "customers", rule, message: "", severity: "HIGH", row_number: row, field: "status", actual_value: value }) as Issue;
+    const before = [issue("allowed_values", 5, "UNKNOWN"), issue("extra_spaces", 2), issue("extra_spaces", 2)];
+    const after = [issue("extra_spaces", 2), issue("required_value", 7)];
+
+    const change = diffIssues(before, after);
+
+    expect(change.removed.map((i) => i.rule)).toEqual(["allowed_values", "extra_spaces"]);
+    expect(change.added.map((i) => i.rule)).toEqual(["required_value"]);
+    expect([change.before, change.after]).toEqual([3, 2]);
+  });
+});

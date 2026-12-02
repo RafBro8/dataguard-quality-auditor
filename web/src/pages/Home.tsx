@@ -161,7 +161,7 @@ export function Home({ onRun, onFiles }: { onRun: (s: Scenario) => void; onFiles
       <section id="samples" className="mx-auto max-w-5xl scroll-mt-20 px-4 pb-24 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Pick a sample to check</h2>
-          <p className="mt-2 text-slate-600">Six linked files from a made-up online store, before and after a tidy-up.</p>
+          <p className="mt-2 text-slate-600">Six linked files from a made-up online store, before and after a tidy-up. Open one, then change its rules on the What we checked tab and see which problems appear or disappear.</p>
         </div>
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           {SCENARIOS.map((s) => {

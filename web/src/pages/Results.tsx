@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, CircleCheck, ClipboardCheck, Download, FileJson, ListFilter, RotateCcw, Table2, TriangleAlert } from "lucide-react";
-import { countBy, datasetLabel, datasetNoun, NO_FILTERS, type IssueFilters } from "../lib/analysis";
+import { countBy, datasetLabel, datasetNoun, NO_FILTERS, type IssueChange, type IssueFilters } from "../lib/analysis";
 import { downloadText, reportName } from "../lib/download";
 import { ruleInfo, SEVERITIES, SEVERITY_LABEL } from "../lib/rules";
 import type { AuditOutcome, Issue } from "../lib/types";
@@ -19,11 +19,15 @@ interface Props {
   onRerun: () => void;
   /** For a visitor's own files: run them again with these rules. */
   onRunRules?: (rules: string) => Promise<string[] | null>;
+  /** For a sample whose rules were edited: go back to the sample's own. */
+  onResetRules?: () => void;
+  /** What the last edit to the rules did to the results. */
+  change?: IssueChange;
 }
 
 type Tab = "issues" | "data" | "checks";
 
-export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules }: Props) {
+export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules, onResetRules, change }: Props) {
   const { report, datasets } = outcome;
   const issues = report.issues;
   const passed = report.status === "PASSED";
@@ -101,7 +105,7 @@ export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules
           <p className="text-lg font-bold">{passed ? "Ready to use" : "Not ready to use yet"}</p>
           <p className="mt-0.5 text-sm opacity-80">
             {passed
-              ? outcome.rules
+              ? outcome.rulesOrigin === "suggested"
                 ? "None of the problems DataGuard looked for turned up. See What we checked for the full list."
                 : "Every row in every file passed every check."
               : `${report.issueCount} ${report.issueCount === 1 ? "problem needs" : "problems need"} fixing first. Start with the critical ones: they break imports and links between files.`}
@@ -209,6 +213,8 @@ export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules
               origin={outcome.rulesOrigin!}
               datasets={datasets}
               onRun={onRunRules!}
+              onReset={onResetRules}
+              change={change}
             />
           ) : (
             <DataView datasets={datasets} issues={issues} focus={focus} onSelect={setSelected} />
