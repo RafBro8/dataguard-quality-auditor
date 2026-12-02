@@ -1,116 +1,68 @@
-# DataGuard Quality Auditor
+# DataGuard
 
 [![DataGuard CI](https://github.com/RafBro8/dataguard-quality-auditor/actions/workflows/dataguard-ci.yml/badge.svg)](https://github.com/RafBro8/dataguard-quality-auditor/actions/workflows/dataguard-ci.yml)
-![Python](https://img.shields.io/badge/python-3.12%2B-3776AB)
-![pytest](https://img.shields.io/badge/tests-pytest-0A7B83)
-![Docker](https://img.shields.io/badge/docker-ready-2496ED)
-![Quality Gate](https://img.shields.io/badge/data_quality-gated-14636D)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+![Runs in the browser](https://img.shields.io/badge/runs_in-the_browser-0F766E)
 
-DataGuard is a Python data quality validation tool that catches schema drift, invalid business records, duplicates, broken relationships, and CI-blocking data issues before bad data reaches reports or production systems.
+**Catch bad data before it costs you.** DataGuard checks spreadsheets and CSV exports and tells you
+exactly which row and cell to fix: duplicate IDs, bad email addresses, impossible dates, negative
+prices, misspelled categories, misaligned rows, and orders that don't add up.
 
-![DataGuard HTML audit report screenshot](docs/images/failing-audit-report.png)
+**Try it: [dataguard-quality-auditor.vercel.app](https://dataguard-quality-auditor.vercel.app)**.
+Drop in a CSV or Excel file, or open one of the two samples. It runs entirely in your browser, so
+your file is never uploaded anywhere.
 
-## Quick Demo
+![The results of checking a customer list: a verdict, a quality score, and the problems by type](docs/images/web-results.png)
 
-1. Install locally:
+## What it does
+
+- **Reads the files people actually have.** CSV separated by commas, semicolons, tabs or pipes, in
+  UTF-8, Windows-1252 or Latin-1, and Excel workbooks (`.xlsx`), with every sheet checked as its
+  own dataset.
+- **Picks the checks that fit your data.** A column that is almost all dates gets checked as dates,
+  an ID column for duplicates, an email column for addresses that will bounce. A check only
+  switches on when the data clearly calls for it, so a clean file comes back clean.
+- **Shows each problem where it is.** Every finding names the file, row and column, says why it
+  matters and how to fix it, and is marked in the data itself.
+- **Lets you change the checks.** Adjust them column by column, or write rules that tie files
+  together (every order's customer must exist; order totals must match their items). Save them
+  as a rules file and run the same checks on next month's export.
+- **Fits into automation.** The same engine runs from the command line and in CI, with JSON and
+  HTML reports and a quality gate that fails the build when the data isn't good enough.
+
+| See the problems in the data | Change what gets checked |
+| --- | --- |
+| ![Problem cells marked in the data table](docs/images/web-data.png) | ![The column-by-column check editor](docs/images/web-rule-editor.png) |
+
+## One engine, three places
+
+DataGuard is a Python package (`src/dataguard`). The website runs that same package in the
+browser with [Pyodide](https://pyodide.org) (Python compiled to WebAssembly), inside a Web Worker
+so the page never freezes. There's no server, so there's nothing to upload to: the file goes from
+your disk into your browser's memory and nowhere else.
+
+| | Where | Rules come from |
+| --- | --- | --- |
+| **Website** | `web/` (React, Vite, Tailwind, Pyodide) | Suggested from the data, edited on the page, or a rules file dropped in with the data |
+| **Command line** | `dataguard validate` | A YAML rules file |
+| **CI** | GitHub Actions, Docker | A YAML rules file, with `--fail-under` as the gate |
+
+A 100,000-row export (8 MB) takes about eight seconds in the browser.
+
+## Command line
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
+git clone https://github.com/RafBro8/dataguard-quality-auditor.git
+cd dataguard-quality-auditor
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -e ".[excel]"                           # drop [excel] if you only check CSV
 ```
 
-2. Run tests and lint:
-
-```bash
-pytest
-ruff check .
-```
-
-3. Run the intentionally failing audit and generate reviewable reports:
-
-```bash
-dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues
-```
-
-4. Run the clean audit that passes a strict quality gate:
-
-```bash
-dataguard validate --config rules/ecommerce-clean.yml --fail-under 100
-```
-
-5. Open the generated HTML report:
-
-```text
-reports/latest/audit-report.html
-```
-
-Or review committed sample reports without running the tool:
-
-- [Sample HTML audit report](docs/sample-reports/failing-audit-report.html)
-- [Sample JSON audit report](docs/sample-reports/failing-audit-report.json)
-
-## What This Proves
-
-- Python automation for data quality and SDET workflows
-- YAML-driven validation rules that behave like automated data tests
-- Business-rule checks across customers, products, orders, payments, shipments, and order items
-- JSON and HTML reports for both pipeline automation and human review
-- CI quality gates that can block bad data before import, reporting, or release
-- Docker packaging for repeatable execution in client environments
-
-## Portfolio Purpose
-
-This project demonstrates SDET-style validation outside traditional UI/API testing. It treats business data like a testable contract and produces repeatable pass/fail results that can run locally or in CI.
-
-## Stage 9 Scope
-
-Stage 9 adds final portfolio presentation polish:
-
-- CLI command for running validations
-- YAML rules file for expected data contracts
-- Sample ecommerce datasets
-- CSV validation engine
-- Checks for required columns, required values, duplicate keys, allowed values, minimum numeric values, future dates, and cross-dataset relationships
-- Pytest unit coverage
-- JSON report output for automation and CI consumers
-- HTML report output for human review
-- Quality score and issue breakdown by severity, dataset, and rule
-- Cross-field rules for conditional business expectations
-- Reconciliation rules that compare order totals against item totals
-- Payment consistency checks for paid or shipped orders
-- Configurable `--fail-under` quality threshold
-- `--allow-issues` mode for generating demo reports without failing the command
-- GitHub Actions workflow for tests, lint, reports, and data quality gate enforcement
-- Dockerfile for running audits without local Python setup
-- Docker smoke test in CI
-- Intentionally failing ecommerce data scenario for audit/report demos
-- Clean ecommerce data scenario that passes with a 100% quality score
-- CI validation for both failing demo data and clean trusted data
-- Portfolio walkthrough for recruiters, employers, and freelance clients
-- Architecture notes explaining how the validation flow is structured
-- README badges for CI, Python, pytest, Docker, and data quality gate positioning
-- Committed sample JSON and HTML audit reports for quick reviewer inspection
-- HTML report screenshot embedded in the README
-- Reusable portfolio blurb for GitHub profile, resume, Contra, and interviews
-
-## Documentation
-
-- [Portfolio blurb](docs/portfolio-blurb.md)
-- [Portfolio walkthrough](docs/portfolio-walkthrough.md)
-- [Architecture notes](docs/architecture.md)
-- [Sample HTML audit report](docs/sample-reports/failing-audit-report.html)
-- [Sample JSON audit report](docs/sample-reports/failing-audit-report.json)
-
-## Example
-
-Run the sample audit:
+Check the sample store data, six linked files with sixteen planted problems:
 
 ```bash
 dataguard validate --config rules/ecommerce.yml
 ```
-
-Expected output:
 
 ```text
 DataGuard Quality Audit
@@ -118,144 +70,151 @@ Status: FAILED
 Datasets checked: 6
 Rows checked: 20
 Issues found: 16
-Quality score: 20.00%
+Quality score: 55.00%
+
+Issues:
+- [CRITICAL] customers row 5 field 'customer_id': Duplicate primary key 'CUST-003' also appears on row 4.
+- [HIGH] customers row 4 field 'email': Field 'email' is required.
+...
 ```
 
-The sample data intentionally includes bad records so the first project stage can demonstrate meaningful failures.
+| Option | What it does |
+| --- | --- |
+| `--config PATH` | The rules file to run (required) |
+| `--report-dir DIR` | Also write `audit-report.json` and `audit-report.html` there |
+| `--fail-under N` | Exit 1 only if the quality score is below `N` |
+| `--allow-issues` | Exit 0 even when problems are found, for generating reports |
 
-Run the clean sample audit:
+By default the command exits 1 whenever anything is wrong, so it can stop a pipeline.
+
+**The quality score** is the share of rows with no problems: 80 means eight rows in ten are clean.
+The sample scores 55 because its sixteen problems sit on nine of its twenty rows. A problem that
+belongs to no single row, such as a missing column, counts as one bad row.
+
+Committed sample reports: [HTML](docs/sample-reports/failing-audit-report.html) ·
+[JSON](docs/sample-reports/failing-audit-report.json)
+
+## Rules files
+
+A rules file lists the datasets to check and what each must satisfy. The website writes one for
+you: check a file, click **Download rules** on the **What we checked** tab, and keep it next to the
+data. An example based on [`rules/ecommerce.yml`](rules/ecommerce.yml):
+
+```yaml
+datasets:
+  customers:
+    source: data/customers.csv          # relative to the rules file's folder (to the project
+                                         # root when the rules file lives in rules/)
+    primary_key: customer_id             # filled in on every row, never repeated
+    unique_rows: true                    # no row is an exact copy of another
+    fields:
+      email:
+        required: true
+        type: email
+      status:
+        allowed_values: [ACTIVE, INACTIVE]
+      created_at:
+        type: date
+        format: "%m/%d/%Y"               # default %Y-%m-%d
+        not_future: true
+
+  orders:
+    source: data/orders.xlsx
+    sheet: Orders                        # for a workbook; the first sheet if left out
+    primary_key: order_id
+    fields:
+      order_total:
+        type: decimal
+        min: 0
+    relationships:
+      - field: customer_id               # every order's customer must exist
+        references: { dataset: customers, field: customer_id }
+
+  order_items:
+    source: data/order_items.csv
+    fields:
+      quantity: { type: decimal, min: 1 }
+      unit_price: { type: decimal, min: 0 }
+
+reconciliation_rules:
+  - name: order_total_matches_items
+    dataset: orders
+    key: order_id
+    field: order_total
+    equals_sum:
+      dataset: order_items
+      key: order_id
+      expression: quantity * unit_price
+```
+
+| Field check | Means |
+| --- | --- |
+| `required: true` | Filled in on every row |
+| `type: decimal` / `date` / `email` | Holds a number, a date, or an address shaped like one |
+| `min: 0` | A number no lower than this |
+| `format` | How dates are written: `%Y-%m-%d`, `%m/%d/%Y`, `%d/%m/%Y` or `%d.%m.%Y` |
+| `not_future: true` | A date that can't be in the future |
+| `allowed_values: [...]` | One of these values only |
+| `consistent_case: true` | The same value always spelled the same way ("Active", not "active") |
+| `trim: true` | No spaces before or after the value |
+
+Datasets can also carry `required_columns`, `relationships` to other datasets, and `row_rules`
+(a field must equal a value when another field matches); see `rules/ecommerce.yml`. Every file is
+also checked for rows that don't match its header and columns with no name or a repeated name,
+whatever the rules say.
+
+Rules are checked before anything runs. A misspelt check, a column that isn't in the file or a
+source that wasn't provided comes back as a sentence saying what to fix.
+
+## In CI
+
+```yaml
+- run: pip install "dataguard-quality-auditor[excel] @ git+https://github.com/RafBro8/dataguard-quality-auditor"
+- run: dataguard validate --config rules/my-data.yml --report-dir reports --fail-under 95
+```
+
+Or with Docker, from a clone:
 
 ```bash
-dataguard validate --config rules/ecommerce-clean.yml --fail-under 100
+docker build -t dataguard .
+docker run --rm -v "$PWD/reports:/app/reports/latest" dataguard
 ```
 
-Expected output:
+This repository's own workflow runs the Python tests and lint, both sample audits (the messy one
+must stay above 20, the clean one at 100), the web app's unit tests and build, end-to-end tests of
+the website with the real engine in Chromium, and a Docker build and smoke test.
 
-```text
-DataGuard Quality Audit
-Status: PASSED
-Datasets checked: 6
-Rows checked: 14
-Issues found: 0
-Quality score: 100.00%
-```
-
-## Local Development
-
-Create a virtual environment:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Install the project:
+## Development
 
 ```bash
 pip install -e ".[dev]"
-```
-
-Run tests:
-
-```bash
-pytest
-```
-
-Run lint:
-
-```bash
+pytest                      # engine, loaders, suggested checks, rules files, CLI, reports
 ruff check .
+
+cd web
+npm ci
+npm run dev                 # http://localhost:5176
+npm test                    # unit and component tests (Vitest)
+npm run test:e2e            # the built site in Chromium, real Pyodide engine (Playwright)
 ```
 
-Run the CLI:
+`npm run dev` and `npm run build` first copy the engine, sample rules and sample data into
+`web/public/engine/` (`web/scripts/sync-engine.mjs`), so the website and the command line always
+run the same code. The website deploys to Vercel from `main` (`vercel.json`).
 
-```bash
-dataguard validate --config rules/ecommerce.yml
-```
+| Path | What's there |
+| --- | --- |
+| `src/dataguard/engine.py` | The checks, the quality score, running a rules config |
+| `src/dataguard/loaders.py` | Reading CSV (any separator, any common encoding) and Excel |
+| `src/dataguard/infer.py` | Suggesting checks for a file that arrives without rules |
+| `src/dataguard/rulesfile.py` | Checking a person's rules before they run, writing them as YAML |
+| `src/dataguard/reporting.py` | JSON and HTML reports |
+| `src/dataguard/cli.py` | `dataguard validate` |
+| `web/src/engine/worker.ts` | Pyodide in a Web Worker, and the bridge to the engine |
+| `web/e2e/` | End-to-end tests and the files they use |
+| `rules/`, `data/` | The two sample scenarios |
+| `docs/architecture.md` | How the pieces fit together |
 
-Generate reports:
+---
 
-```bash
-dataguard validate --config rules/ecommerce.yml --report-dir reports/latest
-```
-
-The command writes:
-
-```text
-reports/latest/audit-report.json
-reports/latest/audit-report.html
-```
-
-Run a CI-style quality gate:
-
-```bash
-dataguard validate --config rules/ecommerce.yml --fail-under 20
-```
-
-Generate reports without failing the shell on intentional demo issues:
-
-```bash
-dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues
-```
-
-## Docker
-
-Build the image:
-
-```bash
-docker build -t dataguard-quality-auditor .
-```
-
-Run the default audit and generate reports inside the container:
-
-```bash
-docker run --rm dataguard-quality-auditor
-```
-
-Generate reports into the local `reports/docker` folder:
-
-```bash
-mkdir -p reports/docker
-
-docker run --rm \
-  -v "$PWD/reports/docker:/app/reports/docker" \
-  dataguard-quality-auditor \
-  validate --config rules/ecommerce.yml --report-dir reports/docker --allow-issues
-```
-
-Run a containerized quality gate:
-
-```bash
-docker run --rm dataguard-quality-auditor validate --config rules/ecommerce.yml --fail-under 20
-```
-
-## Continuous Integration
-
-GitHub Actions validates the project on pushes and pull requests to `main`.
-
-The CI workflow runs:
-
-- `pip install -e ".[dev]"`
-- `pytest`
-- `ruff check .`
-- `dataguard validate --config rules/ecommerce.yml --report-dir reports/latest --allow-issues`
-- `dataguard validate --config rules/ecommerce.yml --fail-under 20`
-- `dataguard validate --config rules/ecommerce-clean.yml --fail-under 100`
-- `docker build -t dataguard-quality-auditor .`
-- container smoke test with report generation
-
-The sample data intentionally contains quality issues, but the threshold is set to the current sample score so CI stays green while still demonstrating how a stricter threshold would block a pipeline. The generated JSON and HTML reports are uploaded as workflow artifacts.
-
-## Planned Stages
-
-| Stage | Focus | Outcome |
-| --- | --- | --- |
-| 1 | Python foundation | CLI, YAML rules, CSV validation engine, sample data, tests |
-| 2 | Reporting | JSON and HTML reports with quality score and issue breakdown |
-| 3 | Rule expansion | Cross-field business rules and reconciliation checks |
-| 4 | CI quality gate | GitHub Actions workflow and fail-under threshold |
-| 5 | Docker packaging | Containerized validation runner |
-| 6 | Portfolio scenarios | Passing and failing ecommerce audit scenarios |
-| 7 | Portfolio polish | Demo walkthrough, architecture notes, and review guidance |
-| 8 | Presentation polish | README badges and committed sample audit reports |
-| 9 | Final polish | Report screenshot, reusable portfolio blurb, and README demo cleanup |
+Designed and built by [Good Looking Digital](https://goodlookingdigital.com).
