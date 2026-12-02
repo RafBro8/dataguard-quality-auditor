@@ -4,9 +4,9 @@
  * The engine would refuse these too, but saying so the moment a file is
  * dropped beats a spinner followed by an error.
  */
-export const ACCEPT = ".csv,.tsv,.txt,.xlsx,.xlsm,.yml,.yaml";
+export const ACCEPT = ".csv,.tsv,.txt,.xlsx,.xlsm,.json,.jsonl,.ndjson,.db,.sqlite,.sqlite3,.yml,.yaml";
 
-const READABLE = /\.(csv|tsv|txt|xlsx|xlsm)$/i;
+const READABLE = /\.(csv|tsv|txt|xlsx|xlsm|json|jsonl|ndjson|db|sqlite|sqlite3)$/i;
 /** A rules file saved from an earlier check, dropped in with the data. */
 export const RULES_FILE = /\.ya?ml$/i;
 
@@ -17,13 +17,13 @@ export const MAX_FILES = 10;
 export type Vetted = { ok: true; files: File[] } | { ok: false; message: string };
 
 export function vetFiles(files: File[]): Vetted {
-  if (files.length === 0) return { ok: false, message: "Choose a CSV or Excel file to check." };
+  if (files.length === 0) return { ok: false, message: "Choose a file to check: CSV, Excel, JSON or SQLite." };
   if (files.length > MAX_FILES) return { ok: false, message: `Choose up to ${MAX_FILES} files at a time.` };
 
   const rulesFiles = files.filter((f) => RULES_FILE.test(f.name));
   if (rulesFiles.length > 1) return { ok: false, message: "Drop in one rules file at a time, with the data it checks." };
   if (rulesFiles.length === files.length) {
-    return { ok: false, message: "That's a rules file. Drop it in together with the CSV or Excel files it checks." };
+    return { ok: false, message: "That's a rules file. Drop it in together with the data files it checks." };
   }
 
   for (const file of files) {
@@ -35,7 +35,7 @@ export function vetFiles(files: File[]): Vetted {
       };
     }
     if (!READABLE.test(file.name)) {
-      return { ok: false, message: `${file.name} isn't a CSV or Excel file, so it can't be checked.` };
+      return { ok: false, message: `${file.name} isn't a CSV, Excel, JSON or SQLite file, so it can't be checked.` };
     }
     if (file.size === 0) return { ok: false, message: `${file.name} is empty.` };
   }

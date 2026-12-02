@@ -188,6 +188,7 @@ function DatasetForm({
           <p className="mt-0.5 font-mono text-xs text-slate-500">
             {rules.source}
             {rules.sheet ? ` · ${rules.sheet}` : ""}
+            {rules.table ? ` · ${rules.table}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">

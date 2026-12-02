@@ -31,6 +31,8 @@ export interface Dataset {
   source: string;
   /** The sheet, for a dataset read from an Excel workbook. */
   sheet?: string;
+  /** The table, for a dataset read from a SQLite database or one list in a JSON file. */
+  table?: string;
   /** How the file was read, e.g. "semicolon-separated, Windows-1252". */
   readAs: string;
   columns: string[];
@@ -54,6 +56,7 @@ export interface FieldRules {
 export interface DatasetRules {
   source: string;
   sheet?: string;
+  table?: string;
   primary_key?: string;
   unique_rows?: boolean;
   fields?: Record<string, FieldRules>;

@@ -133,7 +133,7 @@ export function Home({ onRun, onFiles }: { onRun: (s: Scenario) => void; onFiles
             <span className="block bg-linear-to-r from-teal-700 via-teal-600 to-cyan-600 bg-clip-text pb-1 text-transparent">before it costs you.</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
-            DataGuard checks your spreadsheets and CSV exports and tells you exactly which row and cell to fix.
+            DataGuard checks your spreadsheets, exports and data files and tells you exactly which row and cell to fix.
           </p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a

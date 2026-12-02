@@ -97,7 +97,7 @@ describe("UploadCard", () => {
     const onFiles = vi.fn();
     const user = userEvent.setup({ applyAccept: false });
     render(<UploadCard onFiles={onFiles} />);
-    const input = screen.getByLabelText("Choose CSV or Excel files to check");
+    const input = screen.getByLabelText("Choose files to check");
 
     await user.upload(input, new File(["a"], "prices.xls"));
     expect(screen.getByRole("alert")).toHaveTextContent(/save it as \.xlsx/);

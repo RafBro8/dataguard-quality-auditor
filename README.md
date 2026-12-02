@@ -9,16 +9,22 @@ exactly which row and cell to fix: duplicate IDs, bad email addresses, impossibl
 prices, misspelled categories, misaligned rows, and orders that don't add up.
 
 **Try it: [dataguard-quality-auditor.vercel.app](https://dataguard-quality-auditor.vercel.app)**.
-Drop in a CSV or Excel file, or open one of the two samples. It runs entirely in your browser, so
-your file is never uploaded anywhere.
+Drop in a CSV, Excel, JSON or SQLite file, paste cells straight from a spreadsheet, or open one of
+the two samples. It runs entirely in your browser, so your data is never uploaded anywhere.
 
 ![The results of checking a customer list: a verdict, a quality score, and the problems by type](docs/images/web-results.png)
 
 ## What it does
 
-- **Reads the files people actually have.** CSV separated by commas, semicolons, tabs or pipes, in
-  UTF-8, Windows-1252 or Latin-1, and Excel workbooks (`.xlsx`), with every sheet checked as its
-  own dataset.
+- **Reads the files people actually have.**
+  - CSV separated by commas, semicolons, tabs or pipes, in UTF-8, Windows-1252 or Latin-1.
+  - Excel workbooks (`.xlsx`), with every sheet checked as its own dataset.
+  - JSON and JSON Lines, such as store exports and API dumps. A list of records becomes rows,
+    nested fields become columns like `customer.town`, and a file holding several lists gives one
+    dataset per list.
+  - SQLite databases (`.db`, `.sqlite`), one dataset per table. The database's own declared keys
+    become checks, so an order pointing at a customer who doesn't exist is caught.
+  - Cells pasted straight from Excel or Google Sheets.
 - **Picks the checks that fit your data.** A column that is almost all dates gets checked as dates,
   an ID column for duplicates, an email column for addresses that will bounce. A check only
   switches on when the data clearly calls for it, so a clean file comes back clean.
@@ -121,6 +127,7 @@ datasets:
   orders:
     source: data/orders.xlsx
     sheet: Orders                        # for a workbook; the first sheet if left out
+                                         # (table: picks a SQLite table, or a list in a JSON file)
     primary_key: order_id
     fields:
       order_total:
@@ -205,7 +212,7 @@ run the same code. The website deploys to Vercel from `main` (`vercel.json`).
 | Path | What's there |
 | --- | --- |
 | `src/dataguard/engine.py` | The checks, the quality score, running a rules config |
-| `src/dataguard/loaders.py` | Reading CSV (any separator, any common encoding) and Excel |
+| `src/dataguard/loaders.py` | Reading CSV (any separator, any common encoding), Excel, JSON, JSON Lines and SQLite |
 | `src/dataguard/infer.py` | Suggesting checks for a file that arrives without rules |
 | `src/dataguard/rulesfile.py` | Checking a person's rules before they run, writing them as YAML |
 | `src/dataguard/reporting.py` | JSON and HTML reports |

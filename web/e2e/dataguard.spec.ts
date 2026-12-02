@@ -17,7 +17,7 @@ const XLSX = fixture("shop.xlsx");
 const csvFile = () => ({ name: "customers-export.csv", mimeType: "text/csv", buffer: readFileSync(CSV) });
 
 /** The hidden file input behind the drop zone and its Choose files button. */
-const fileInput = (page: Page) => page.getByLabel("Choose CSV or Excel files to check");
+const fileInput = (page: Page) => page.getByLabel("Choose files to check");
 
 async function upload(page: Page, files: Parameters<ReturnType<typeof fileInput>["setInputFiles"]>[0]) {
   await page.goto("/");
@@ -122,8 +122,8 @@ test.describe("on a phone", () => {
 
   test("asks to choose a file rather than drop one, and nothing scrolls sideways", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("Choose your CSV or Excel file")).toBeVisible();
-    await expect(page.getByText("Drop your CSV or Excel file here")).toBeHidden();
+    await expect(page.getByText("Choose your data file")).toBeVisible();
+    await expect(page.getByText("Drop your data file here")).toBeHidden();
 
     await fileInput(page).setInputFiles(CSV);
     await problems(page, 10);
@@ -158,4 +158,40 @@ test("changing a sample's rules shows which problems that changes, and can be un
 
   await page.getByRole("button", { name: "Back to the sample's rules" }).click();
   await problems(page, 16);
+});
+
+test("cells pasted from a spreadsheet are checked like a file", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Paste cells instead" }).click();
+  // What Excel and Google Sheets put on the clipboard: tab-separated rows.
+  await page
+    .getByLabel("Paste cells from a spreadsheet")
+    .fill(["Customer ID\tName\tStatus", "C-1\tAna\tActive", "C-2\tBob\tActive", "C-2\tCy\tActive", "C-4\tDi\tInactive", "C-5\tEd\tActive"].join("\n"));
+  await page.getByRole("button", { name: "Check pasted data" }).click();
+
+  await expect(page.getByText("1 problem needs fixing first")).toBeVisible();
+  await openChecks(page);
+  await expect(page.getByText(/read as tab-separated/)).toBeVisible();
+});
+
+test("a JSON store export is read with its nested fields", async ({ page }) => {
+  await upload(page, fixture("orders.json"));
+
+  // a bad email, a repeated id, a negative total and a town spelled two ways
+  await problems(page, 4);
+  await openChecks(page);
+  await expect(page.getByText(/read as JSON, records under 'orders'/)).toBeVisible();
+  await expect(page.getByText("customer.town is spelled the same way each time, where filled in.")).toBeVisible();
+});
+
+test("a SQLite database is checked table by table, links included", async ({ page }) => {
+  await upload(page, fixture("shop.db"));
+
+  await expect(page.getByText("1 problem needs fixing first")).toBeVisible();
+  await expect(page.getByText("Tables checked")).toBeVisible();
+  // Order C belongs to customer 9, who doesn't exist: the database's own
+  // foreign key is what finds it.
+  await expect(page.getByText("Broken link").first()).toBeVisible();
+  await openChecks(page);
+  await expect(page.getByText("Every customer_id points to a real row in shop customers (by id).")).toBeVisible();
 });

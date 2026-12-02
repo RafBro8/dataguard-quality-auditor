@@ -29,6 +29,7 @@ FIELD_KEYS = {
 DATASET_KEYS = {
     "source",
     "sheet",
+    "table",
     "primary_key",
     "unique_rows",
     "required_columns",

@@ -38,7 +38,7 @@ describe("rules files in the drop zone", () => {
   });
 
   it("asks for the data when only rules arrive, and for one rules file at a time", () => {
-    expect(vetFiles([file("rules.yml")])).toEqual({ ok: false, message: expect.stringMatching(/together with the CSV/) });
+    expect(vetFiles([file("rules.yml")])).toEqual({ ok: false, message: expect.stringMatching(/together with the data files/) });
     expect(vetFiles([file("a.csv"), file("a.yml"), file("b.yaml")]).ok).toBe(false);
   });
 });

@@ -77,16 +77,26 @@ export function marksFor(issues: Issue[], dataset: string): FileMarks {
 }
 
 /**
- * What the datasets are called in counts: "files" for CSVs, "sheets" when
- * they all come from workbooks, "files and sheets" for a mix. One workbook
- * with two sheets is two datasets, and calling that "2 files" confused.
+ * What the datasets are called in counts: "files" for CSVs, "sheets" for
+ * workbook sheets, "tables" for database tables and lists in a JSON file,
+ * and the kinds present joined for a mix ("files and sheets"). One
+ * workbook with two sheets is two datasets, and calling that "2 files"
+ * confused.
  */
-export function datasetNoun(datasets: Record<string, { sheet?: string | null }>): { one: string; many: string; label: string } {
-  const all = Object.values(datasets);
-  const sheets = all.filter((d) => d.sheet).length;
-  if (sheets === 0) return { one: "file", many: "files", label: "Files checked" };
-  if (sheets === all.length) return { one: "sheet", many: "sheets", label: "Sheets checked" };
-  return { one: "file or sheet", many: "files and sheets", label: "Files and sheets" };
+export function datasetNoun(datasets: Record<string, { sheet?: string | null; table?: string | null }>): {
+  one: string;
+  many: string;
+  label: string;
+} {
+  const kinds = new Set(Object.values(datasets).map((d) => (d.sheet ? "sheet" : d.table ? "table" : "file")));
+  const order = (["file", "sheet", "table"] as const).filter((k) => kinds.has(k));
+  if (order.length <= 1) {
+    const one = order[0] ?? "file";
+    return { one, many: one + "s", label: one[0].toUpperCase() + one.slice(1) + "s checked" };
+  }
+  const many = order.map((k) => k + "s");
+  const joined = many.slice(0, -1).join(", ") + " and " + many[many.length - 1];
+  return { one: order.join(" or "), many: joined, label: joined[0].toUpperCase() + joined.slice(1) };
 }
 
 /** What a change to the rules did to the results. */

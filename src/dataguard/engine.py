@@ -100,7 +100,12 @@ def run_config(config: dict[str, Any], base_dir: Path) -> AuditResult:
     datasets_config = config.get("datasets", {})
 
     loaded = {
-        name: load_dataset(name, base_dir / dataset_config["source"], dataset_config.get("sheet"))
+        name: load_dataset(
+            name,
+            base_dir / dataset_config["source"],
+            dataset_config.get("sheet"),
+            dataset_config.get("table"),
+        )
         for name, dataset_config in datasets_config.items()
     }
 
@@ -133,8 +138,10 @@ def load_config(config_path: Path) -> dict[str, Any]:
         return yaml.safe_load(file) or {}
 
 
-def load_dataset(name: str, source_path: Path, sheet: str | None = None) -> LoadedDataset:
-    table = read_table(source_path, sheet)
+def load_dataset(
+    name: str, source_path: Path, sheet: str | None = None, table_name: str | None = None
+) -> LoadedDataset:
+    table = read_table(source_path, sheet, table_name)
     return LoadedDataset(
         name=name,
         rows=[dict(zip(table.columns, row, strict=True)) for row in table.rows],

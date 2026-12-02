@@ -20,7 +20,15 @@ from pathlib import Path
 from typing import Any
 
 from dataguard.engine import EMAIL_PATTERN, LoadedDataset, load_dataset
-from dataguard.loaders import EXCEL_SUFFIXES, excel_sheets
+from dataguard.loaders import (
+    EXCEL_SUFFIXES,
+    JSON_SUFFIXES,
+    SQLITE_SUFFIXES,
+    excel_sheets,
+    json_tables,
+    sqlite_keys,
+    sqlite_tables,
+)
 
 #: Share of filled values that must agree before a check is switched on.
 AGREEMENT = 0.9
@@ -57,25 +65,63 @@ EMAIL_NAME = re.compile(r"e-?mail", re.IGNORECASE)
 
 
 def suggest_config(paths: list[Path], base_dir: Path) -> dict[str, Any]:
-    """A whole rules config for a set of files: one dataset per CSV, and one
-    per non-empty sheet of each workbook.
+    """A whole rules config for a set of files: one dataset per CSV, one per
+    non-empty sheet of each workbook, one per list of records in a JSON file,
+    and one per table of a SQLite database.
 
     Sources are written relative to base_dir, as a rules file would hold them.
     """
     datasets: dict[str, dict[str, Any]] = {}
     for path in paths:
-        sheets: list[str | None] = [None]
-        if path.suffix.lower() in EXCEL_SUFFIXES:
-            sheets = list(excel_sheets(path)) or [None]
+        suffix = path.suffix.lower()
+        # (setting, part) for each dataset in the file; (None, None) for a
+        # file that is one table.
+        parts: list[tuple[str | None, str | None]] = [(None, None)]
+        if suffix in EXCEL_SUFFIXES:
+            parts = [("sheet", s) for s in excel_sheets(path)] or parts
+        elif suffix in JSON_SUFFIXES:
+            # "" is a file that is one list: it needs no setting.
+            parts = [("table", t) if t else (None, None) for t in json_tables(path)] or parts
+        elif suffix in SQLITE_SUFFIXES:
+            parts = [("table", t) for t in sqlite_tables(path)] or parts
 
-        for sheet in sheets:
-            name = path.stem if sheet is None or len(sheets) == 1 else f"{path.stem} {sheet}"
+        dataset_of: dict[str, str] = {}  # SQLite table -> dataset name
+        for setting, part in parts:
+            name = path.stem if part is None or len(parts) == 1 else f"{path.stem} {part}"
             name = unique_name(name, datasets)
             source: dict[str, Any] = {"source": path.relative_to(base_dir).as_posix()}
-            if sheet is not None:
-                source["sheet"] = sheet
-            datasets[name] = {**source, **suggest_rules(load_dataset(name, path, sheet))}
+            if setting and part is not None:
+                source[setting] = part
+            sheet = part if setting == "sheet" else None
+            table = part if setting == "table" else None
+            datasets[name] = {**source, **suggest_rules(load_dataset(name, path, sheet, table))}
+            if suffix in SQLITE_SUFFIXES and part is not None:
+                dataset_of[part] = name
+
+        if dataset_of:
+            apply_declared_keys(path, dataset_of, datasets)
     return {"datasets": datasets}
+
+
+def apply_declared_keys(
+    path: Path, dataset_of: dict[str, str], datasets: dict[str, dict[str, Any]]
+) -> None:
+    """A database says which column identifies each row and which point at
+    other tables. That beats any guess from the values, so it replaces the
+    guessed ID and adds a link check for every declared foreign key."""
+    for table, name in dataset_of.items():
+        keys = sqlite_keys(path, table)
+        rules = datasets[name]
+        if keys.primary_key:
+            rules["primary_key"] = keys.primary_key
+            rules.get("fields", {}).get(keys.primary_key, {}).pop("required", None)
+        links = [
+            {"field": column, "references": {"dataset": dataset_of[other], "field": other_column}}
+            for column, other, other_column in keys.references
+            if other in dataset_of
+        ]
+        if links:
+            rules["relationships"] = links
 
 
 def unique_name(name: str, taken: dict[str, Any]) -> str:

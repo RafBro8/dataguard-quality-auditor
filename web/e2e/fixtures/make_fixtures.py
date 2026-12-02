@@ -3,11 +3,16 @@
 customers-export.csv is what Excel on Windows saves as "CSV" in Europe and
 from many older systems: semicolon-separated, Windows-1252, with exactly ten
 planted problems. shop.xlsx is a workbook with two sheets of data (three
-planted problems) and one empty sheet that should be skipped.
+planted problems) and one empty sheet that should be skipped. orders.json is
+a store export with nested fields (four planted problems), and shop.db is a
+SQLite database whose declared foreign key catches an order for a customer
+who doesn't exist.
 
   python make_fixtures.py .     (needs openpyxl: pip install -e ".[dev]")
 """
 
+import json
+import sqlite3
 import sys
 from datetime import date
 from pathlib import Path
@@ -53,4 +58,50 @@ for name, role in staff_rows:
     staff.append([name, f"{name.lower()}@shop.com", role])
 workbook.create_sheet("Notes")
 workbook.save(out / "shop.xlsx")
+
+# A store export as JSON: orders with a nested customer and line items, and
+# four planted problems (a bad email, a repeated id, a negative total and a
+# town spelled two ways).
+orders = []
+towns = ["Mokena", "Frankfort", "Mokena", "Orland Park", "Mokena", "Frankfort", "Mokena", "Lemont"]
+for n in range(1, 9):
+    orders.append(
+        {
+            "id": 1000 + n,
+            "email": f"buyer{n}@example.com",
+            "total_price": f"{n * 12.5:.2f}",
+            "created_at": f"2026-11-{n + 10:02}",
+            "customer": {"first_name": f"Buyer {n}", "town": towns[n - 1]},
+            "line_items": [{"sku": f"P-{n:03}", "quantity": 1}],
+        }
+    )
+orders[2]["email"] = "buyer3@example"
+orders[4]["id"] = 1004
+orders[5]["total_price"] = "-12.00"
+orders[6]["customer"]["town"] = "mokena"
+(out / "orders.json").write_text(json.dumps({"orders": orders}, indent=2), encoding="utf-8")
+
+# A SQLite database whose tables declare their keys: order C belongs to a
+# customer who doesn't exist, which only the declared link can catch.
+db_path = out / "shop.db"
+db_path.unlink(missing_ok=True)
+db = sqlite3.connect(db_path)
+db.executescript(
+    """
+    CREATE TABLE customers (id INTEGER PRIMARY KEY, email TEXT, town TEXT);
+    CREATE TABLE orders (
+        order_no TEXT PRIMARY KEY,
+        customer_id INTEGER REFERENCES customers(id),
+        total REAL
+    );
+    INSERT INTO customers VALUES
+        (1, 'ann@example.com', 'Mokena'), (2, 'bob@example.com', 'Frankfort'),
+        (3, 'cy@example.com', 'Mokena'), (4, 'di@example.com', 'Orland Park'),
+        (5, 'ed@example.com', 'Mokena');
+    INSERT INTO orders VALUES
+        ('A', 1, 10.5), ('B', 2, 20.0), ('C', 9, 15.0), ('D', 3, 5.25), ('E', 4, 8.0);
+    """
+)
+db.commit()
+db.close()
 print("written to", out)

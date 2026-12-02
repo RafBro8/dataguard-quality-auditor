@@ -12,7 +12,8 @@ files (CSV / Excel) ── loaders ──> engine ─┼─> audit result ─> t
                           └─> infer ───────┘   (suggested rules, when a file has none)
 ```
 
-1. **Load.** `loaders.py` turns each file into a header and rows of strings, whatever it was:
+1. **Load.** `loaders.py` turns each file into a header and rows of strings, whatever it was
+   (CSV, Excel, JSON, JSON Lines or SQLite):
    any common separator and encoding for CSV, each non-empty sheet of a workbook. It notes rows
    whose cell count doesn't match the header and columns with no name or a repeated one.
 2. **Decide the rules.** From a rules file; on the website also from the visitor's edits, or
@@ -30,7 +31,7 @@ files (CSV / Excel) ── loaders ──> engine ─┼─> audit result ─> t
 
 | Component | Path | Responsibility |
 | --- | --- | --- |
-| Loaders | `src/dataguard/loaders.py` | CSV in any common separator and encoding, Excel sheets, shape problems |
+| Loaders | `src/dataguard/loaders.py` | CSV in any common separator and encoding, Excel sheets, JSON record lists, SQLite tables and their declared keys, shape problems |
 | Engine | `src/dataguard/engine.py` | Every check, the quality score, running a rules config |
 | Suggested rules | `src/dataguard/infer.py` | Rules for a file that arrived without any |
 | Rules files | `src/dataguard/rulesfile.py` | Validating a person's rules, writing rules as YAML |

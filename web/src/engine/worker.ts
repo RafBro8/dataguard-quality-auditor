@@ -51,10 +51,11 @@ def count_checks(config):
 def describe(config, base, result, description=None):
     datasets = {}
     for name, cfg in config.get("datasets", {}).items():
-        data = load_dataset(name, base / cfg["source"], cfg.get("sheet"))
+        data = load_dataset(name, base / cfg["source"], cfg.get("sheet"), cfg.get("table"))
         datasets[name] = {
             "source": cfg["source"],
             "sheet": cfg.get("sheet"),
+            "table": cfg.get("table"),
             "readAs": data.read_as,
             "columns": data.columns,
             "rows": [[row.get(c, "") for c in data.columns] for row in data.rows],
@@ -88,7 +89,7 @@ def audit(rules_path, rules_text=None):
                     if not (base / cfg["source"]).is_file()
                 ]
                 problems = missing or check_rules(config, {
-                    name: load_dataset(name, base / cfg["source"], cfg.get("sheet")).columns
+                    name: load_dataset(name, base / cfg["source"], cfg.get("sheet"), cfg.get("table")).columns
                     for name, cfg in config["datasets"].items()
                 })
             if problems:
@@ -130,7 +131,7 @@ def audit_files(folder, names_json, rules_text=None):
             problems = check_rules(config) or match_sources(config, data_files)
             if not problems:
                 columns = {
-                    name: load_dataset(name, base / cfg["source"], cfg.get("sheet")).columns
+                    name: load_dataset(name, base / cfg["source"], cfg.get("sheet"), cfg.get("table")).columns
                     for name, cfg in config["datasets"].items()
                 }
                 problems = check_rules(config, columns)
@@ -211,6 +212,20 @@ function ensureExcel(py: Pyodide): Promise<void> {
   return excel;
 }
 
+let sqlite: Promise<void> | null = null;
+
+/** Loads Python's SQLite module (Pyodide ships it separately) the first time a database is checked. */
+function ensureSqlite(py: Pyodide): Promise<void> {
+  sqlite ??= py.loadPackage("sqlite3").catch((err: unknown) => {
+    sqlite = null;
+    throw new FileProblem(
+      `SQLite support couldn't be loaded (${err instanceof Error ? err.message.split("\n").at(-1) : String(err)}). ` +
+        "Check your connection and try again.",
+    );
+  });
+  return sqlite;
+}
+
 /** Writes the files into the worker's memory under safe, distinct names. */
 function stage(py: Pyodide, files: FileData[]): string[] {
   py.globals.get("clear_uploads")();
@@ -241,6 +256,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       if (Array.isArray(out.ruleErrors)) throw new RulesProblem(out.ruleErrors as string[]);
     } else {
       if (msg.files.some((f) => /\.xls[xm]$/i.test(f.name))) await ensureExcel(py);
+      if (msg.files.some((f) => /\.(db|sqlite3?)$/i.test(f.name))) await ensureSqlite(py);
       const names = stage(py, msg.files);
       out = JSON.parse(py.globals.get("audit_files")(UPLOADS, JSON.stringify(names), msg.rules));
       if (typeof out.error === "string") throw new FileProblem(out.error);

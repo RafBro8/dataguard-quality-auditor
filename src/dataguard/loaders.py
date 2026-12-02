@@ -18,6 +18,9 @@ from pathlib import Path
 
 EXCEL_SUFFIXES = {".xlsx", ".xlsm"}
 TEXT_SUFFIXES = {".csv", ".tsv", ".txt"}
+JSON_SUFFIXES = {".json"}
+JSON_LINES_SUFFIXES = {".jsonl", ".ndjson"}
+SQLITE_SUFFIXES = {".db", ".sqlite", ".sqlite3"}
 
 # Tried in order. UTF-8 (with or without the byte-order mark Excel adds)
 # covers almost everything modern; Windows-1252 is what Excel on Windows
@@ -47,7 +50,9 @@ class Table:
     header_notes: list[tuple[str, str]] = field(default_factory=list)
 
 
-def read_table(path: Path, sheet: str | None = None) -> Table:
+def read_table(path: Path, sheet: str | None = None, table: str | None = None) -> Table:
+    """One table from a file. sheet picks an Excel sheet; table picks a list
+    of records in a JSON file or a table in a SQLite database."""
     suffix = path.suffix.lower()
     if suffix in EXCEL_SUFFIXES:
         return read_excel(path, sheet)
@@ -56,11 +61,205 @@ def read_table(path: Path, sheet: str | None = None) -> Table:
             f"{path.name} is an old-style Excel file (.xls). Open it in Excel and "
             "save it as .xlsx, then try again."
         )
+    if suffix in JSON_SUFFIXES:
+        return read_json(path, table)
+    if suffix in JSON_LINES_SUFFIXES:
+        return read_json_lines(path)
+    if suffix in SQLITE_SUFFIXES:
+        return read_sqlite(path, table)
     if suffix in TEXT_SUFFIXES or not suffix:
         return read_delimited(path)
     raise UnsupportedFileError(
-        f"{path.name} isn't a file DataGuard can read. Use CSV or Excel (.xlsx)."
+        f"{path.name} isn't a file DataGuard can read. Use CSV, Excel (.xlsx), JSON or SQLite."
     )
+
+
+# ---------- JSON and JSON Lines ----------
+#
+# An API dump or a store export is a list of records, each an object. Every
+# record becomes a row and every key a column, in the order keys first
+# appear. Nested objects flatten into dotted columns (address.city), so a
+# check can point at them; lists stay in one cell as JSON text, because a
+# list of line items is a table of its own rather than a column.
+
+
+def read_json(path: Path, table: str | None = None) -> Table:
+    data = load_json(path)
+    tables = json_record_lists(data)
+    if not tables:
+        raise UnsupportedFileError(
+            f"{path.name} doesn't hold a list of records, so there are no rows to check. "
+            "DataGuard reads JSON shaped like [{...}, {...}], or an object holding such lists."
+        )
+    if table is None:
+        table = next(iter(tables))
+    if table not in tables:
+        raise UnsupportedFileError(f"{path.name} has no list of records called '{table}'.")
+    where = "" if table == "" else f" under '{table}'"
+    return records_table(tables[table], read_as=f"JSON, records{where}")
+
+
+def json_tables(path: Path) -> list[str]:
+    """The record lists in a JSON file: "" for a file that is one list,
+    otherwise the key each list sits under."""
+    return list(json_record_lists(load_json(path)))
+
+
+def load_json(path: Path) -> object:
+    import json
+
+    text, _ = decode(path.read_bytes())
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as error:
+        raise UnsupportedFileError(
+            f"{path.name} isn't valid JSON (line {error.lineno}: {error.msg})."
+        ) from error
+
+
+def json_record_lists(data: object) -> dict[str, list[dict]]:
+    """The lists of objects in a JSON document, keyed by where they are."""
+    if is_record_list(data):
+        return {"": data}  # type: ignore[dict-item]
+    if isinstance(data, dict):
+        return {key: value for key, value in data.items() if is_record_list(value)}
+    return {}
+
+
+def is_record_list(value: object) -> bool:
+    return (
+        isinstance(value, list) and bool(value) and all(isinstance(item, dict) for item in value)
+    )
+
+
+def read_json_lines(path: Path) -> Table:
+    import json
+
+    text, _ = decode(path.read_bytes())
+    records = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise UnsupportedFileError(
+                f"Line {number} of {path.name} isn't valid JSON ({error.msg})."
+            ) from error
+        if not isinstance(record, dict):
+            raise UnsupportedFileError(f"Line {number} of {path.name} isn't a record ({{...}}).")
+        records.append(record)
+    if not records:
+        raise UnsupportedFileError(f"{path.name} has no records in it.")
+    return records_table(records, read_as="JSON Lines, one record per line")
+
+
+def records_table(records: list[dict], read_as: str) -> Table:
+    flat = [flatten(record) for record in records]
+    columns: list[str] = []
+    seen: set[str] = set()
+    for record in flat:
+        for key in record:
+            if key not in seen:
+                seen.add(key)
+                columns.append(key)
+    rows = [[record.get(column, "") for column in columns] for record in flat]
+    return to_table([columns, *rows], read_as=read_as)
+
+
+def flatten(record: dict, prefix: str = "") -> dict[str, str]:
+    import json
+
+    out: dict[str, str] = {}
+    for key, value in record.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, dict) and value:
+            out.update(flatten(value, f"{name}."))
+        elif isinstance(value, list | dict):
+            out[name] = json.dumps(value, ensure_ascii=False) if value else ""
+        else:
+            out[name] = cell_text(value)
+    return out
+
+
+# ---------- SQLite ----------
+#
+# A single-file database: each table is a dataset. The database also says
+# which column identifies each row and which columns point at other
+# tables, and those declarations are better evidence than any guess, so
+# sqlite_keys hands them to the suggested rules.
+
+
+def read_sqlite(path: Path, table: str | None = None) -> Table:
+    tables = sqlite_tables(path)
+    if not tables:
+        raise UnsupportedFileError(f"{path.name} has no tables in it.")
+    if table is None:
+        table = tables[0]
+    if table not in tables:
+        raise UnsupportedFileError(f"{path.name} has no table called '{table}'.")
+    with open_sqlite(path) as db:
+        cursor = db.execute(f'SELECT * FROM "{table}"')
+        columns = [description[0] for description in cursor.description]
+        rows = [[sqlite_text(value) for value in row] for row in cursor.fetchall()]
+    return to_table([columns, *rows], read_as=f"SQLite table '{table}'")
+
+
+def sqlite_tables(path: Path) -> list[str]:
+    with open_sqlite(path) as db:
+        return [
+            name
+            for (name,) in db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' "
+                "AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
+            )
+        ]
+
+
+@dataclass(frozen=True)
+class SqliteKeys:
+    #: The single-column primary key, if the table declares one.
+    primary_key: str | None
+    #: (column, other table, other column) for each declared foreign key.
+    references: list[tuple[str, str, str]]
+
+
+def sqlite_keys(path: Path, table: str) -> SqliteKeys:
+    with open_sqlite(path) as db:
+        info = db.execute(f'PRAGMA table_info("{table}")').fetchall()
+        keys = [row[1] for row in sorted(info, key=lambda r: r[5]) if row[5] > 0]
+        foreign = db.execute(f'PRAGMA foreign_key_list("{table}")').fetchall()
+    references = []
+    for row in foreign:
+        # id, seq, table, from, to; "to" is empty when it means the other
+        # table's primary key, which is then looked up.
+        other, column, other_column = row[2], row[3], row[4]
+        if not other_column:
+            other_column = sqlite_keys(path, other).primary_key
+        if other_column:
+            references.append((column, other, other_column))
+    return SqliteKeys(primary_key=keys[0] if len(keys) == 1 else None, references=references)
+
+
+def open_sqlite(path: Path):  # noqa: ANN201 - a sqlite3.Connection, imported lazily
+    import sqlite3
+    from contextlib import closing
+
+    try:
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        db.execute("SELECT 1 FROM sqlite_master LIMIT 1")
+    except sqlite3.DatabaseError as error:
+        raise UnsupportedFileError(
+            f"{path.name} couldn't be opened as a SQLite database. It may be damaged, "
+            "or a different kind of database file."
+        ) from error
+    return closing(db)
+
+
+def sqlite_text(value: object) -> str:
+    if isinstance(value, bytes):
+        return f"<{len(value)} bytes of binary data>"
+    return cell_text(value)
 
 
 def read_delimited(path: Path) -> Table:

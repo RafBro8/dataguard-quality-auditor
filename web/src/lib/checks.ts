@@ -41,7 +41,7 @@ export function describeChecks(rules: DatasetRules): string[] {
   }
 
   for (const r of (rules.relationships ?? []) as Relationship[]) {
-    lines.push(`Every ${r.field} matches a ${r.references.field} in ${r.references.dataset}.`);
+    lines.push(`Every ${r.field} points to a real row in ${r.references.dataset} (by ${r.references.field}).`);
   }
   for (const r of (rules.row_rules ?? []) as { name: string }[]) {
     lines.push(`Business rule: ${r.name.replace(/[_-]+/g, " ")}.`);
