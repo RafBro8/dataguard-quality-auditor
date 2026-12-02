@@ -1,0 +1,134 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./cdn-cache";
+
+/**
+ * The visitor's journey, end to end, with the real engine.
+ *
+ * customers-export.csv has ten planted problems; shop.xlsx has three. The
+ * numbers below are those plants, so a change in what gets flagged shows up
+ * here as a failure rather than as a quietly different result on the site.
+ */
+const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+const CSV = fixture("customers-export.csv");
+const XLSX = fixture("shop.xlsx");
+/** The CSV as an in-memory file, for uploads that mix it with one (Playwright won't mix paths and buffers). */
+const csvFile = () => ({ name: "customers-export.csv", mimeType: "text/csv", buffer: readFileSync(CSV) });
+
+/** The hidden file input behind the drop zone and its Choose files button. */
+const fileInput = (page: Page) => page.getByLabel("Choose CSV or Excel files to check");
+
+async function upload(page: Page, files: Parameters<ReturnType<typeof fileInput>["setInputFiles"]>[0]) {
+  await page.goto("/");
+  await fileInput(page).setInputFiles(files);
+}
+
+const problems = (page: Page, n: number) => expect(page.getByText(`${n} problems need fixing first`)).toBeVisible();
+
+async function openChecks(page: Page) {
+  await page.getByRole("tab", { name: /What we checked/ }).click();
+}
+
+test("the messy sample finds its problems and scores its clean rows", async ({ page }) => {
+  await page.goto("/?sample=messy");
+
+  await problems(page, 16);
+  // 16 problems sit on 9 of the 20 rows: 11 rows are clean.
+  await expect(page.getByText("55", { exact: true })).toBeVisible();
+});
+
+test("a semicolon CSV saved by Excel on Windows is read and checked", async ({ page }) => {
+  await upload(page, CSV);
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("customers-export.csv");
+  await problems(page, 10);
+  await openChecks(page);
+  await expect(page.getByText(/read as semicolon-separated, Windows-1252/)).toBeVisible();
+  await expect(page.getByText("Email looks like an email address, where filled in.")).toBeVisible();
+});
+
+test("each sheet of a workbook is checked, and empty sheets are skipped", async ({ page }) => {
+  await upload(page, XLSX);
+
+  await problems(page, 3);
+  await expect(page.getByText("Sheets checked")).toBeVisible();
+  await expect(page.getByText(/18 rows in 2 sheets/)).toBeVisible();
+});
+
+test("changing a check and running again updates the results", async ({ page }) => {
+  await upload(page, CSV);
+  await problems(page, 10);
+
+  await openChecks(page);
+  await page.getByRole("button", { name: "Edit checks" }).click();
+  // Allow negative totals: the one "Number too low" problem should go.
+  await page.getByLabel("Lowest allowed Total").fill("");
+  await page.getByRole("button", { name: "Run with these checks" }).click();
+
+  await problems(page, 9);
+  await expect(page.getByText("You've edited these checks.", { exact: false })).toBeVisible();
+});
+
+test("a mistake in the rules is explained, not crashed on", async ({ page }) => {
+  await upload(page, CSV);
+  await problems(page, 10);
+
+  await openChecks(page);
+  await page.getByRole("button", { name: "Edit checks" }).click();
+  await page.getByRole("tab", { name: /Rules file/ }).click();
+  const yaml = page.getByLabel("Rules file");
+  await yaml.fill((await yaml.inputValue()).replace("type: decimal", "type: money"));
+  await page.getByRole("button", { name: "Run with these checks" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("type 'money' isn't one DataGuard knows");
+  // Still on the editor, with the visitor's text intact.
+  await expect(yaml).toHaveValue(/type: money/);
+});
+
+test("a saved rules file runs exactly its own checks", async ({ page }) => {
+  const rules = [
+    "datasets:",
+    "  customers:",
+    "    source: data/customers-export.csv", // a different folder: matched by file name
+    "    primary_key: Customer ID",
+    "    fields:",
+    "      Status:",
+    "        allowed_values: [Active, Inactive]",
+  ].join("\n");
+  await upload(page, [csvFile(), { name: "my-rules.yml", mimeType: "text/yaml", buffer: Buffer.from(rules) }]);
+
+  // two duplicate IDs, "active" not allowed, and the always-on misaligned row
+  await problems(page, 4);
+  await openChecks(page);
+  await expect(page.getByText("These checks came from the rules file you dropped in with your data.")).toBeVisible();
+});
+
+test("a rules file that needs a file you didn't add says which", async ({ page }) => {
+  const rules = "datasets:\n  orders:\n    source: orders.csv\n";
+  await upload(page, [csvFile(), { name: "rules.yml", mimeType: "text/yaml", buffer: Buffer.from(rules) }]);
+
+  await expect(page.getByRole("alertdialog")).toContainText("the rules expect a file called orders.csv");
+});
+
+test("an old .xls gets advice before anything runs", async ({ page }) => {
+  await upload(page, { name: "prices.xls", mimeType: "application/vnd.ms-excel", buffer: readFileSync(CSV) });
+
+  await expect(page.getByRole("alert")).toContainText("save it as .xlsx");
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("asks to choose a file rather than drop one, and nothing scrolls sideways", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("Choose your CSV or Excel file")).toBeVisible();
+    await expect(page.getByText("Drop your CSV or Excel file here")).toBeHidden();
+
+    await fileInput(page).setInputFiles(CSV);
+    await problems(page, 10);
+    await openChecks(page);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, "the page scrolls sideways by this many pixels").toBe(0);
+  });
+});

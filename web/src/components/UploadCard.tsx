@@ -46,10 +46,20 @@ export function UploadCard({ onFiles }: { onFiles: (files: File[]) => void }) {
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-linear-to-br from-teal-500 to-cyan-600 text-white shadow-lg shadow-teal-700/20">
         <FileSpreadsheet className="h-6 w-6" aria-hidden="true" />
       </span>
-      <h3 className="mt-4 text-lg font-semibold">{dragging ? "Drop it to check it" : "Drop your CSV or Excel file here"}</h3>
+      {/* Touch screens can't drag a file in, so they're asked to choose one instead. */}
+      <h3 className="mt-4 text-lg font-semibold">
+        {dragging ? (
+          "Drop it to check it"
+        ) : (
+          <>
+            <span className="pointer-coarse:hidden">Drop your CSV or Excel file here</span>
+            <span className="hidden pointer-coarse:inline">Choose your CSV or Excel file</span>
+          </>
+        )}
+      </h3>
       <p id={hintId} className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-slate-600">
         Customer lists, product lists, inventory, orders. Several files at once is fine, and every sheet of a workbook is checked. Saved
-        rules from an earlier check? Drop the .yml in with your data.
+        rules from an earlier check? Add the .yml along with your data.
       </p>
 
       <button

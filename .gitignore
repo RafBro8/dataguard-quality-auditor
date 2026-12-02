@@ -20,3 +20,6 @@ web/.screenshots/
 # vercel (the token in .env.local is already covered by .env.local above)
 .vercel/
 .env*
+test-results/
+playwright-report/
+web/e2e/.cache/

@@ -75,3 +75,16 @@ export function marksFor(issues: Issue[], dataset: string): FileMarks {
   }
   return marks;
 }
+
+/**
+ * What the datasets are called in counts: "files" for CSVs, "sheets" when
+ * they all come from workbooks, "files and sheets" for a mix. One workbook
+ * with two sheets is two datasets, and calling that "2 files" confused.
+ */
+export function datasetNoun(datasets: Record<string, { sheet?: string | null }>): { one: string; many: string; label: string } {
+  const all = Object.values(datasets);
+  const sheets = all.filter((d) => d.sheet).length;
+  if (sheets === 0) return { one: "file", many: "files", label: "Files checked" };
+  if (sheets === all.length) return { one: "sheet", many: "sheets", label: "Sheets checked" };
+  return { one: "file or sheet", many: "files and sheets", label: "Files and sheets" };
+}

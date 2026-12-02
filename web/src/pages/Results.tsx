@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, CircleCheck, ClipboardCheck, Download, FileJson, ListFilter, RotateCcw, Table2, TriangleAlert } from "lucide-react";
-import { countBy, datasetLabel, NO_FILTERS, type IssueFilters } from "../lib/analysis";
+import { countBy, datasetLabel, datasetNoun, NO_FILTERS, type IssueFilters } from "../lib/analysis";
 import { downloadText, reportName } from "../lib/download";
 import { ruleInfo, SEVERITIES, SEVERITY_LABEL } from "../lib/rules";
 import type { AuditOutcome, Issue } from "../lib/types";
@@ -35,6 +35,7 @@ export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules
   const byFile = useMemo(() => countBy(issues, (i) => i.dataset), [issues]);
   const byRule = useMemo(() => countBy(issues, (i) => i.rule), [issues]);
   const fileCount = Object.keys(datasets).length;
+  const noun = datasetNoun(datasets);
   const name = reportName(title, new Date(report.generatedAt));
   const editable = outcome.rules && outcome.rulesYaml && outcome.rulesOrigin && onRunRules;
 
@@ -55,7 +56,7 @@ export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules
           </button>
           <h1 className="mt-2 text-2xl font-bold tracking-tight break-words sm:text-3xl">{title}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {report.rowsChecked} {report.rowsChecked === 1 ? "row" : "rows"} in {fileCount} {fileCount === 1 ? "file" : "files"}, against {outcome.checkCount} checks, in{" "}
+            {report.rowsChecked} {report.rowsChecked === 1 ? "row" : "rows"} in {fileCount} {fileCount === 1 ? noun.one : noun.many}, against {outcome.checkCount} checks, in{" "}
             {outcome.durationMs < 1000 ? `${outcome.durationMs} ms` : `${(outcome.durationMs / 1000).toFixed(1)} s`}
           </p>
         </div>
@@ -114,11 +115,11 @@ export function Results({ title, backLabel, outcome, onBack, onRerun, onRunRules
           <ScoreRing score={report.qualityScore} size={96} />
           <div>
             <p className="text-sm font-semibold">Quality score</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-slate-500">Drops with every problem found, relative to the rows checked.</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-500">The share of rows with no problems: 80 means eight rows in ten are clean.</p>
           </div>
         </Card>
         {[
-          ["Files checked", fileCount, null],
+          [noun.label, fileCount, null],
           ["Rows checked", report.rowsChecked, null],
           ["Problems found", report.issueCount, issues.length ? SEVERITIES.filter((s) => report.severityCounts[s]) : null],
         ].map(([label, value, split]) => (

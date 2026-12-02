@@ -7,6 +7,8 @@ export default mergeConfig(
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
+      // e2e/ is Playwright, run against the built site with npm run test:e2e.
+      include: ["src/**/*.test.{ts,tsx}"],
     },
   }),
 );

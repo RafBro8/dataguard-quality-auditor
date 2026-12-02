@@ -15,7 +15,9 @@ const ORDER = ["python", "packages", "engine", "ready", "checking"];
 /** Shown while an audit runs. Each start-up step ticks off as it completes. */
 export function RunningPanel({ title }: { title: string }) {
   const [step, setStep] = useState<EngineStep | null>(engine.step);
+  const [phase, setPhase] = useState<string | null>(engine.phase);
   useEffect(() => engine.onStep(setStep), []);
+  useEffect(() => engine.onPhase(setPhase), []);
   // once the engine is ready, the only thing left is the check itself
   const current = step === "ready" ? "checking" : (step ?? "python");
   const at = ORDER.indexOf(current);
@@ -41,7 +43,9 @@ export function RunningPanel({ title }: { title: string }) {
                 </span>
                 <div>
                   <p className={`text-sm font-medium ${done || active ? "text-slate-900" : "text-slate-400"}`}>{label}</p>
-                  {active && hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+                  {active && (s === "checking" && phase ? phase : hint) && (
+                    <p className="mt-0.5 text-xs text-slate-500">{s === "checking" && phase ? `${phase}…` : hint}</p>
+                  )}
                 </div>
               </li>
             );

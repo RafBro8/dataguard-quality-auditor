@@ -60,7 +60,7 @@ jobs:
           retention-days: 7
 
   web:
-    name: Web app (lint, types, tests, build)
+    name: Web app (lint, types, tests, build, end-to-end)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -89,3 +89,17 @@ jobs:
 
       - name: Test
         run: npm test
+
+      # The real engine in a real browser: Pyodide from its CDN, openpyxl from
+      # PyPI. Cached between runs (e2e/cdn-cache.ts) so a run downloads them once.
+      - name: Cache Pyodide and Python packages
+        uses: actions/cache@v4
+        with:
+          path: web/e2e/.cache
+          key: pyodide-0.29.5-openpyxl-3.1.5
+
+      - name: Install the browser for end-to-end tests
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e

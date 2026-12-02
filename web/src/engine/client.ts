@@ -25,6 +25,12 @@ let worker: Worker | null = null;
 let step: EngineStep | null = null;
 let nextId = 1;
 const listeners = new Set<Listener>();
+let phase: string | null = null;
+const phaseListeners = new Set<(text: string | null) => void>();
+const setPhase = (text: string | null) => {
+  phase = text;
+  for (const l of phaseListeners) l(text);
+};
 const pending = new Map<number, { resolve: (o: AuditOutcome) => void; reject: (e: Error) => void }>();
 
 function ensureWorker(): Worker {
@@ -32,7 +38,9 @@ function ensureWorker(): Worker {
   worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
     const msg = event.data;
-    if (msg.type === "progress") {
+    if (msg.type === "phase") {
+      setPhase(msg.text);
+    } else if (msg.type === "progress") {
       step = msg.step;
       for (const l of listeners) l(msg.step);
     } else if (msg.type === "result") {
@@ -61,6 +69,7 @@ const send = (msg: WorkerRequest, transfer: Transferable[] = []) => ensureWorker
 
 function request(build: (id: number) => [WorkerRequest, Transferable[]]): Promise<AuditOutcome> {
   const id = nextId++;
+  setPhase(null); // a new run starts with no progress line from the last one
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
     send(...build(id));
@@ -79,6 +88,14 @@ export const engine = {
   onStep(listener: Listener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
+  },
+  /** What the running check is doing, in words; null before it says. */
+  get phase(): string | null {
+    return phase;
+  },
+  onPhase(listener: (text: string | null) => void): () => void {
+    phaseListeners.add(listener);
+    return () => phaseListeners.delete(listener);
   },
   /** Runs an audit with the given rules file (a path inside the engine folder). */
   run(rules: string): Promise<AuditOutcome> {

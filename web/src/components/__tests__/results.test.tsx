@@ -115,15 +115,24 @@ describe("DataView with a large file", () => {
     const { ROW_LIMIT } = await import("../results/DataView");
     const rows = Array.from({ length: ROW_LIMIT + 50 }, (_, i) => [`ID-${i}`]);
     const big: Record<string, Dataset> = { big: { source: "big.csv", readAs: "comma-separated, UTF-8", columns: ["id"], rows } };
-    const lateRow = ROW_LIMIT + 30; // a data row past the limit, with a problem
-    const issue: Issue = { dataset: "big", rule: "duplicate_row", message: "Row is an exact copy.", severity: "HIGH", row_number: lateRow + 2, field: null, actual_value: null };
+    // Two data rows past the limit, each with a problem: one about the whole
+    // row, one about a single cell. Both kinds must be drawn (the cell kind
+    // once wasn't, and only a 100,000-row file showed it).
+    const rowProblem = ROW_LIMIT + 10;
+    const cellProblem = ROW_LIMIT + 30;
+    const issues: Issue[] = [
+      { dataset: "big", rule: "duplicate_row", message: "Row is an exact copy.", severity: "HIGH", row_number: rowProblem + 2, field: null, actual_value: null },
+      { dataset: "big", rule: "email_format", message: "Bad email.", severity: "HIGH", row_number: cellProblem + 2, field: "id", actual_value: "x" },
+    ];
 
-    render(<DataView datasets={big} issues={[issue]} focus={null} onSelect={() => {}} />);
+    render(<DataView datasets={big} issues={issues} focus={null} onSelect={() => {}} />);
 
     expect(screen.getByText(`ID-${ROW_LIMIT - 1}`)).toBeInTheDocument();
     expect(screen.queryByText(`ID-${ROW_LIMIT}`)).not.toBeInTheDocument();
-    expect(screen.getByText(`ID-${lateRow}`)).toBeInTheDocument();
-    expect(screen.getByText("30 rows with no problems not shown")).toBeInTheDocument();
+    expect(screen.getByText(`ID-${rowProblem}`)).toBeInTheDocument();
+    expect(screen.getByText(`ID-${cellProblem}`)).toBeInTheDocument();
+    expect(screen.getByText("10 rows with no problems not shown")).toBeInTheDocument();
+    expect(screen.getByText("19 rows with no problems not shown")).toBeInTheDocument();
   });
 });
 

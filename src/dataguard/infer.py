@@ -26,6 +26,11 @@ from dataguard.loaders import EXCEL_SUFFIXES, excel_sheets
 AGREEMENT = 0.9
 #: Below this many filled values there isn't enough evidence for anything.
 MIN_VALUES = 4
+#: Deciding what a column holds looks at this many values at most, spread
+#: evenly through the file. Testing all 100,000 values of a big export against
+#: four date formats took most of a minute in the browser; 2,000 decide the
+#: same thing in a fraction of a second. Smaller files are read in full.
+SAMPLE = 2000
 
 # Checked in this order; when a date like 03/04/2026 fits both US and day-first
 # formats, the US reading wins because that is where most users are.
@@ -141,6 +146,7 @@ def primary_key(dataset: LoadedDataset) -> str | None:
 def value_checks(column: str, filled: list[str]) -> dict[str, Any]:
     """What a column's values say it should hold: an email, a date, a number,
     or one of a handful of categories."""
+    all_filled, filled = filled, spread(filled, SAMPLE)
     if EMAIL_NAME.search(column) or share(filled, lambda v: "@" in v) >= AGREEMENT:
         if share(filled, lambda v: bool(EMAIL_PATTERN.match(v))) >= 0.5:
             return {"type": "email"}
@@ -166,11 +172,19 @@ def value_checks(column: str, filled: list[str]) -> dict[str, Any]:
     # A category: few distinct values, each used repeatedly. Only these get
     # the spelling check, because in free text (names, notes) two rows that
     # differ only in capitals can be two different, correct things.
-    distinct = {value.casefold() for value in filled}
-    if len(distinct) <= max(2, len(filled) // 2):
+    distinct = {value.casefold() for value in all_filled}
+    if len(distinct) <= max(2, len(all_filled) // 2):
         return {"consistent_case": True}
 
     return {}
+
+
+def spread(values: list[str], limit: int) -> list[str]:
+    """Up to limit values taken evenly from start to end, so a sample sees the
+    whole file rather than only its first rows."""
+    if len(values) <= limit:
+        return values
+    return [values[i * len(values) // limit] for i in range(limit)]
 
 
 def best_date_format(values: list[str]) -> str | None:

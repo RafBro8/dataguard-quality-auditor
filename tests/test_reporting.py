@@ -15,7 +15,7 @@ def test_report_dict_contains_summary_and_breakdowns() -> None:
     report = to_report_dict(result)
 
     assert report["status"] == "FAILED"
-    assert report["qualityScore"] == 20.0
+    assert report["qualityScore"] == 55.0  # 11 of 20 rows clean
     assert report["datasetCount"] == 6
     assert report["rowsChecked"] == 20
     assert report["issueCount"] == 16

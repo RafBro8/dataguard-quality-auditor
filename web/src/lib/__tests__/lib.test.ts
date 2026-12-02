@@ -82,3 +82,12 @@ describe("reportName", () => {
     expect(reportName("Messy store data", new Date("2026-11-28T10:00:00Z"))).toBe("dataguard-messy-store-data-2026-11-28");
   });
 });
+
+describe("datasetNoun", () => {
+  it("calls workbook sheets sheets, and a mix files and sheets", async () => {
+    const { datasetNoun } = await import("../analysis");
+    expect(datasetNoun({ a: {}, b: {} }).many).toBe("files");
+    expect(datasetNoun({ a: { sheet: "Products" }, b: { sheet: "Staff" } }).label).toBe("Sheets checked");
+    expect(datasetNoun({ a: {}, b: { sheet: "Staff" } }).many).toBe("files and sheets");
+  });
+});

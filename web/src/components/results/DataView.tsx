@@ -46,7 +46,7 @@ export function DataView({ datasets, issues, focus, onSelect }: Props) {
     const keep: number[] = [];
     data.rows.forEach((_, r) => {
       const rowNumber = r + 2;
-      if (r < ROW_LIMIT || marks.rows.has(rowNumber) || (focus?.dataset === active && focus.row === rowNumber)) keep.push(r);
+      if (r < ROW_LIMIT || marks.rowSeverity.has(rowNumber) || (focus?.dataset === active && focus.row === rowNumber)) keep.push(r);
     });
     return keep;
   }, [data, marks, focus, active]);

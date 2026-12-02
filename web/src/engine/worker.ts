@@ -73,6 +73,11 @@ def audit(rules_path):
     base = config_base_dir(path)
     return describe(config, base, run_config(config, base))
 
+def say(text):
+    """A progress line for the running panel, posted while Python keeps working."""
+    import js
+    js.postMessage(js.JSON.parse(json.dumps({"type": "phase", "text": text})))
+
 def audit_files(folder, names_json, rules_text=None):
     """Checks the visitor's files. The rules come from, in order: what they
     edited on the page, a rules file they dropped in with the data, or the
@@ -89,6 +94,7 @@ def audit_files(folder, names_json, rules_text=None):
         elif rules_files:
             config, origin = parse_rules((base / rules_files[0]).read_text(encoding="utf-8-sig")), "file"
         else:
+            say("Reading your files and choosing the checks that fit them")
             config, origin = suggest_config([base / n for n in data_files], base), "suggested"
 
         if origin != "suggested":
@@ -102,7 +108,10 @@ def audit_files(folder, names_json, rules_text=None):
             if problems:
                 raise RulesError(problems)
 
-        out = json.loads(describe(config, base, run_config(config, base), UPLOAD_DESCRIPTION))
+        say("Checking every row")
+        result = run_config(config, base)
+        say(f"Found {len(result.issues):,} {'problem' if len(result.issues) == 1 else 'problems'} in {result.rows_checked:,} rows. Preparing the results")
+        out = json.loads(describe(config, base, result, UPLOAD_DESCRIPTION))
         out.update({"rules": config, "rulesYaml": dump_rules(config), "rulesOrigin": origin})
         return json.dumps(out)
     except RulesError as error:

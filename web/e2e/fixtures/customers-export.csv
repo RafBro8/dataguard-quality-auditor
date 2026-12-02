@@ -1,0 +1,11 @@
+Customer ID;Name;Email;Status;Joined;ZIP;Total
+C-001;Ana Müller;ana@example.com;Active;01/15/2026;60448;120.00
+C-002;Bob Ray;bob@example;Active;02/03/2026;60448-1234;80.50
+C-003;Cara Diaz;cara@example.com;active;03/10/2026;60423;45.00
+C-003;Dan Wu;dan@example.com;Active;03/11/2026;60462;10.00
+C-005;Eve Chen; eve@example.com;Inactive;12/31/2099;60477;-5.00
+C-006;Fay Ito;fay@example.com;Active;04/01/2026;60448;60.00
+C-006;Fay Ito;fay@example.com;Active;04/01/2026;60448;60.00
+C-008;Gus Park;gus@example.com;Inactive;04/02/2026;60451;
+C-009;Hal Ng;hal@example.com;Active;04/03/2026;60448;25.00;extra
+C-010;Ivy Lee;ivy@example.com;Active;04/04/2026;60448;15.00

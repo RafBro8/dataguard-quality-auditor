@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from operator import mul
 from pathlib import Path
 from typing import Any
@@ -51,10 +52,20 @@ class AuditResult:
 
     @property
     def quality_score(self) -> float:
+        """The share of rows with no problems, as a percentage.
+
+        Counted by row rather than by problem (it was problems per row until
+        30 Nov 2026), so one bad row with three things wrong costs one row,
+        not three, and the number means what it sounds like: 80 is "eight
+        rows in ten are clean". A problem that belongs to no row, such as a
+        missing column, counts as one bad row.
+        """
         if self.rows_checked == 0:
             return 100.0
 
-        score = 100 - ((len(self.issues) / self.rows_checked) * 100)
+        bad_rows = {(i.dataset, i.row_number) for i in self.issues if i.row_number is not None}
+        whole_file = sum(1 for i in self.issues if i.row_number is None)
+        score = 100 * (self.rows_checked - len(bad_rows) - whole_file) / self.rows_checked
         return max(round(score, 2), 0.0)
 
     @property
@@ -427,9 +438,8 @@ def validate_date(
     rules: dict[str, Any],
 ) -> list[DataIssue]:
     date_format = rules.get("format", "%Y-%m-%d")
-    try:
-        parsed_date = datetime.strptime(value, date_format).date()
-    except ValueError:
+    parsed_date = parse_date(value, date_format)
+    if parsed_date is None:
         label = DATE_FORMAT_LABELS.get(date_format, date_format)
         return [
             DataIssue(
@@ -455,6 +465,17 @@ def validate_date(
         ]
 
     return []
+
+
+@lru_cache(maxsize=8192)
+def parse_date(value: str, date_format: str) -> date | None:
+    """A date, or None if it isn't one. Cached: a file holds the same few
+    hundred dates many times over, and parsing each only once is most of the
+    difference on a big export."""
+    try:
+        return datetime.strptime(value, date_format).date()
+    except ValueError:
+        return None
 
 
 def validate_relationships(

@@ -86,3 +86,30 @@ def test_sample_ecommerce_audit_flags_paid_order_without_captured_payment() -> N
         and issue.actual_value == "-5.00"
         for issue in result.issues
     )
+
+
+def test_quality_score_counts_rows_not_problems() -> None:
+    from dataguard.engine import AuditResult, DataIssue
+
+    result = AuditResult(
+        dataset_count=1,
+        rows_checked=10,
+        issues=[
+            # three problems on one row cost one row
+            DataIssue(dataset="orders", rule="a", message="", row_number=2),
+            DataIssue(dataset="orders", rule="b", message="", row_number=2),
+            DataIssue(dataset="orders", rule="c", message="", row_number=2),
+            DataIssue(dataset="orders", rule="d", message="", row_number=5),
+            # a problem with the whole file counts as one
+            DataIssue(dataset="orders", rule="required_column", message=""),
+        ],
+    )
+
+    assert result.quality_score == 70.0
+
+
+def test_the_messy_sample_scores_its_share_of_clean_rows() -> None:
+    result = run_audit(ROOT / "rules" / "ecommerce.yml")
+
+    # 16 problems on 9 of the 20 rows: 11 rows are clean.
+    assert result.quality_score == 55.0

@@ -17,6 +17,8 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { type: "progress"; step: EngineStep }
+  /** What a running check is doing right now, in words, for the running panel. */
+  | { type: "phase"; text: string }
   | { type: "result"; id: number; outcome: AuditOutcome }
   /**
    * kind "file" is a problem with the visitor's file (wrong type, damaged)
