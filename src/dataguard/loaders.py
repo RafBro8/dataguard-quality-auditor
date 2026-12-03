@@ -187,7 +187,8 @@ def flatten(record: dict, prefix: str = "") -> dict[str, str]:
 # A single-file database: each table is a dataset. The database also says
 # which column identifies each row and which columns point at other
 # tables, and those declarations are better evidence than any guess, so
-# sqlite_keys hands them to the suggested rules.
+# sqlite_keys hands them to the suggested rules. Live databases (databases.py)
+# describe their keys the same way.
 
 
 def read_sqlite(path: Path, table: str | None = None) -> Table:
@@ -217,14 +218,14 @@ def sqlite_tables(path: Path) -> list[str]:
 
 
 @dataclass(frozen=True)
-class SqliteKeys:
+class DeclaredKeys:
     #: The single-column primary key, if the table declares one.
     primary_key: str | None
     #: (column, other table, other column) for each declared foreign key.
     references: list[tuple[str, str, str]]
 
 
-def sqlite_keys(path: Path, table: str) -> SqliteKeys:
+def sqlite_keys(path: Path, table: str) -> DeclaredKeys:
     with open_sqlite(path) as db:
         info = db.execute(f'PRAGMA table_info("{table}")').fetchall()
         keys = [row[1] for row in sorted(info, key=lambda r: r[5]) if row[5] > 0]
@@ -238,7 +239,7 @@ def sqlite_keys(path: Path, table: str) -> SqliteKeys:
             other_column = sqlite_keys(path, other).primary_key
         if other_column:
             references.append((column, other, other_column))
-    return SqliteKeys(primary_key=keys[0] if len(keys) == 1 else None, references=references)
+    return DeclaredKeys(primary_key=keys[0] if len(keys) == 1 else None, references=references)
 
 
 def open_sqlite(path: Path):  # noqa: ANN201 - a sqlite3.Connection, imported lazily

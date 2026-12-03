@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from dataguard.databases import connection_problems, query_problem
 from dataguard.engine import DATE_FORMAT_LABELS
 
 FIELD_KEYS = {
@@ -30,6 +31,10 @@ DATASET_KEYS = {
     "source",
     "sheet",
     "table",
+    "database",
+    "query",
+    "where",
+    "limit",
     "primary_key",
     "unique_rows",
     "required_columns",
@@ -62,12 +67,14 @@ def parse_rules(text: str) -> dict[str, Any]:
     return config
 
 
-def dump_rules(config: dict[str, Any]) -> str:
+FILE_HEADER = (
+    "# DataGuard rules. Keep this file next to the data it checks, or drop it\n"
+    "# in with the data on the website, and the same checks run again.\n"
+)
+
+
+def dump_rules(config: dict[str, Any], header: str = FILE_HEADER) -> str:
     """A rules dict as the YAML a person would write, keys in a sensible order."""
-    header = (
-        "# DataGuard rules. Keep this file next to the data it checks, or drop it\n"
-        "# in with the data on the website, and the same checks run again.\n"
-    )
     return header + yaml.safe_dump(config, sort_keys=False, allow_unicode=True, width=100)
 
 
@@ -86,8 +93,15 @@ def check_rules(
         return ["Rules must list at least one file under 'datasets:'."]
 
     problems: list[str] = []
-    for unknown in sorted(set(config) - {"datasets", "reconciliation_rules"}):
+    for unknown in sorted(set(config) - {"datasets", "reconciliation_rules", "connections"}):
         problems.append(f"'{unknown}' isn't something rules can contain.")
+
+    connections = config.get("connections") or {}
+    if not isinstance(connections, dict):
+        problems.append("connections should list each database by name, with its URL.")
+        connections = {}
+    for name, value in connections.items():
+        problems.extend(connection_problems(str(name), value))
 
     for name, dataset in datasets.items():
         if not isinstance(dataset, dict):
@@ -95,6 +109,7 @@ def check_rules(
             continue
         known = (columns or {}).get(name)
         problems.extend(check_dataset(name, dataset, known, datasets, columns))
+        problems.extend(check_database_dataset(name, dataset, connections))
 
     problems.extend(check_reconciliation(config.get("reconciliation_rules", []), datasets))
     return problems
@@ -113,7 +128,7 @@ def check_dataset(
         if known is not None and column not in known:
             problems.append(f"{name}: {what} '{column}' isn't a column in this file.")
 
-    if not dataset.get("source"):
+    if not dataset.get("source") and not dataset.get("database"):
         problems.append(f"{name}: needs a 'source', the file it checks.")
     for unknown in sorted(set(dataset) - DATASET_KEYS):
         problems.append(f"{name}: '{unknown}' isn't a setting DataGuard knows.")
@@ -160,6 +175,44 @@ def check_dataset(
         if when and ("field" not in when or not ({"equals", "in"} & set(when))):
             problems.append(f"{name}: a row rule's 'when' needs a field and equals or in.")
 
+    return problems
+
+
+def check_database_dataset(
+    name: str, dataset: dict[str, Any], connections: dict[str, Any]
+) -> list[str]:
+    """The settings for a dataset read from a live database."""
+    in_database = {"database", "query", "where", "limit"} & set(dataset)
+    if not in_database:
+        return []
+    if not dataset.get("database"):
+        return [f"{name}: {', '.join(sorted(in_database))} only apply with database:."]
+
+    problems: list[str] = []
+    if dataset.get("source"):
+        problems.append(f"{name}: has both a source file and a database. Pick one.")
+    if dataset["database"] not in connections:
+        problems.append(
+            f"{name}: database '{dataset['database']}' isn't listed under connections."
+        )
+    if "sheet" in dataset:
+        problems.append(f"{name}: sheet is for Excel files, not databases.")
+    has_table, has_query = bool(dataset.get("table")), "query" in dataset
+    if has_table == has_query:
+        problems.append(f"{name}: needs a table or a query (one, not both).")
+    if has_query and (problem := query_problem(dataset["query"])):
+        problems.append(f"{name}: {problem}")
+    if "where" in dataset:
+        if has_query:
+            problems.append(f"{name}: where only applies to a table. Put it in the query.")
+        elif not isinstance(dataset["where"], str) or not dataset["where"].strip():
+            problems.append(f"{name}: where should be a condition, such as status = 'paid'.")
+        elif problem := query_problem(f"SELECT 1 WHERE {dataset['where']}"):
+            problems.append(f"{name}: where must be a single condition, with no ;.")
+    if "limit" in dataset:
+        limit = dataset["limit"]
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            problems.append(f"{name}: limit must be a whole number of rows, such as 100000.")
     return problems
 
 
@@ -236,6 +289,12 @@ def match_sources(config: dict[str, Any], available: list[str]) -> list[str]:
     by_name = {path.rsplit("/", 1)[-1].lower(): path for path in available}
     problems = []
     for name, dataset in (config.get("datasets") or {}).items():
+        if isinstance(dataset, dict) and dataset.get("database"):
+            problems.append(
+                f"{name}: reads a live database, which only the command line can do. "
+                "Export the table to CSV, JSON or SQLite and add that file instead."
+            )
+            continue
         if not isinstance(dataset, dict) or not dataset.get("source"):
             continue
         wanted = str(dataset["source"]).replace("\\", "/").rsplit("/", 1)[-1]

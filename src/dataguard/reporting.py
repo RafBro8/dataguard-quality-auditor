@@ -10,7 +10,9 @@ from pathlib import Path
 from dataguard.engine import AuditResult, DataIssue
 
 
-def write_reports(result: AuditResult, report_dir: Path) -> tuple[Path, Path]:
+def write_reports(
+    result: AuditResult, report_dir: Path, description: str | None = None
+) -> tuple[Path, Path]:
     report_dir.mkdir(parents=True, exist_ok=True)
 
     json_path = report_dir / "audit-report.json"
@@ -20,7 +22,8 @@ def write_reports(result: AuditResult, report_dir: Path) -> tuple[Path, Path]:
         json.dumps(to_report_dict(result), indent=2),
         encoding="utf-8",
     )
-    html_path.write_text(render_html_report(result), encoding="utf-8")
+    html = render_html_report(result, description) if description else render_html_report(result)
+    html_path.write_text(html, encoding="utf-8")
 
     return json_path, html_path
 
@@ -169,7 +172,7 @@ def render_issue_rows(issues: list[DataIssue]) -> str:
             "<tr>"
             f'<td><span class="badge {severity_class}">{escape(issue.severity)}</span></td>'
             f"<td>{escape(issue.dataset)}</td>"
-            f"<td>{issue.row_number or ''}</td>"
+            f"<td>{render_row(issue)}</td>"
             f"<td>{escape(issue.field or '')}</td>"
             f"<td>{escape(issue.rule)}</td>"
             f"<td>{escape(issue.message)}</td>"
@@ -177,3 +180,10 @@ def render_issue_rows(issues: list[DataIssue]) -> str:
         )
 
     return "\n".join(rows)
+
+
+def render_row(issue: DataIssue) -> str:
+    """The row number, or for a database row the key that finds it."""
+    if issue.row_key:
+        return escape(issue.row_key)
+    return str(issue.row_number or "")

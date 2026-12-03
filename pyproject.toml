@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dataguard-quality-auditor"
 version = "0.1.0"
-description = "Python data quality validation tool for CSV business datasets and CI quality gates."
+description = "Check spreadsheets, data files and live databases for data quality problems, with CI quality gates."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,8 +16,21 @@ dependencies = [
 excel = [
   "openpyxl>=3.1",
 ]
+# Live databases, command line only. pg8000 and PyMySQL are pure Python, so
+# they install anywhere, including machines that block compiled drivers.
+postgres = [
+  "SQLAlchemy>=2.0",
+  "pg8000>=1.31",
+]
+mysql = [
+  "SQLAlchemy>=2.0",
+  "PyMySQL[rsa]>=1.1",
+]
 dev = [
   "openpyxl>=3.1",
+  "SQLAlchemy>=2.0",
+  "pg8000>=1.31",
+  "PyMySQL[rsa]>=1.1",
   "pytest>=8.0.0",
   "ruff>=0.8.0",
 ]

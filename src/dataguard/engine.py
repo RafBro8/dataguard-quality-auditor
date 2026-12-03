@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -38,6 +39,9 @@ class DataIssue:
     row_number: int | None = None
     field: str | None = None
     actual_value: str | None = None
+    #: Which record the row is, where a row number alone wouldn't find it:
+    #: "order_id 1043" for a row read from a database.
+    row_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +87,11 @@ class LoadedDataset:
     #: Row number -> how many cells it had, for rows that don't match the header.
     ragged: dict[int, int] = dataclass_field(default_factory=dict)
     header_notes: list[tuple[str, str]] = dataclass_field(default_factory=list)
+    #: For a database table: the column that names each row in a report.
+    key_column: str | None = None
+    #: For a database table read only in part: which of some values exist in
+    #: a column of the whole table, so links into it aren't misreported.
+    lookup: Callable[[str, Iterable[str]], set[str]] | None = None
 
 
 def run_audit(config_path: Path) -> AuditResult:
@@ -97,18 +106,35 @@ def config_base_dir(config_path: Path) -> Path:
 
 def run_config(config: dict[str, Any], base_dir: Path) -> AuditResult:
     """Run rules that are already in memory, e.g. suggested for an upload."""
+    return audit_loaded(config, load_datasets(config, base_dir))
+
+
+def load_datasets(config: dict[str, Any], base_dir: Path) -> dict[str, LoadedDataset]:
+    """Every dataset the rules name, from files or from databases."""
     datasets_config = config.get("datasets", {})
+    loaded: dict[str, LoadedDataset] = {}
 
-    loaded = {
-        name: load_dataset(
-            name,
-            base_dir / dataset_config["source"],
-            dataset_config.get("sheet"),
-            dataset_config.get("table"),
-        )
-        for name, dataset_config in datasets_config.items()
-    }
+    from_databases = {name: d for name, d in datasets_config.items() if d.get("database")}
+    if from_databases:
+        # Imported only here: the website runs this module without SQLAlchemy.
+        from dataguard.databases import load_database_datasets
 
+        loaded.update(load_database_datasets(config.get("connections") or {}, from_databases))
+
+    for name, dataset_config in datasets_config.items():
+        if name not in loaded:
+            loaded[name] = load_dataset(
+                name,
+                base_dir / dataset_config["source"],
+                dataset_config.get("sheet"),
+                dataset_config.get("table"),
+            )
+    return {name: loaded[name] for name in datasets_config}
+
+
+def audit_loaded(config: dict[str, Any], loaded: dict[str, LoadedDataset]) -> AuditResult:
+    """Run the rules over datasets that are already read."""
+    datasets_config = config.get("datasets", {})
     issues: list[DataIssue] = []
 
     for dataset_name, dataset_config in datasets_config.items():
@@ -129,8 +155,24 @@ def run_config(config: dict[str, Any], base_dir: Path) -> AuditResult:
     return AuditResult(
         dataset_count=len(loaded),
         rows_checked=sum(len(dataset.rows) for dataset in loaded.values()),
-        issues=issues,
+        issues=name_rows(issues, loaded),
     )
+
+
+def name_rows(issues: list[DataIssue], loaded: dict[str, LoadedDataset]) -> list[DataIssue]:
+    """Add the record's key to problems found in database rows: "row 5,233"
+    finds nothing in a database, "order_id 1043" does."""
+    named = []
+    for issue in issues:
+        dataset = loaded.get(issue.dataset)
+        if dataset and dataset.key_column and issue.row_number is not None:
+            index = issue.row_number - 2
+            if 0 <= index < len(dataset.rows):
+                value = dataset.rows[index].get(dataset.key_column, "").strip()
+                if value:
+                    issue = replace(issue, row_key=f"{dataset.key_column} {value}")
+        named.append(issue)
+    return named
 
 
 def load_config(config_path: Path) -> dict[str, Any]:
@@ -502,6 +544,16 @@ def validate_relationships(
             for row in reference_dataset.rows
             if row.get(reference_field, "").strip()
         }
+        if reference_dataset.lookup is not None:
+            # Only part of that table was read: what looks missing may simply
+            # be in the part that wasn't, so ask the database about just those.
+            unmatched = {
+                value
+                for row in dataset.rows
+                if (value := row.get(field, "").strip()) and value not in reference_values
+            }
+            if unmatched:
+                reference_values |= reference_dataset.lookup(reference_field, unmatched)
 
         for row_number, row in enumerate(dataset.rows, start=2):
             value = row.get(field, "").strip()

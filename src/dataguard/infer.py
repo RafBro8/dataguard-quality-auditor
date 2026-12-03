@@ -14,6 +14,7 @@ has, so it runs through the same engine and can be saved and edited later.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -24,6 +25,7 @@ from dataguard.loaders import (
     EXCEL_SUFFIXES,
     JSON_SUFFIXES,
     SQLITE_SUFFIXES,
+    DeclaredKeys,
     excel_sheets,
     json_tables,
     sqlite_keys,
@@ -99,18 +101,23 @@ def suggest_config(paths: list[Path], base_dir: Path) -> dict[str, Any]:
                 dataset_of[part] = name
 
         if dataset_of:
-            apply_declared_keys(path, dataset_of, datasets)
+            apply_declared_keys(lambda table, p=path: sqlite_keys(p, table), dataset_of, datasets)
     return {"datasets": datasets}
 
 
 def apply_declared_keys(
-    path: Path, dataset_of: dict[str, str], datasets: dict[str, dict[str, Any]]
+    keys_of: Callable[[str], DeclaredKeys],
+    dataset_of: dict[str, str],
+    datasets: dict[str, dict[str, Any]],
 ) -> None:
     """A database says which column identifies each row and which point at
     other tables. That beats any guess from the values, so it replaces the
-    guessed ID and adds a link check for every declared foreign key."""
+    guessed ID and adds a link check for every declared foreign key.
+
+    dataset_of maps each table to its dataset name; keys_of reads a table's
+    declared keys, from a SQLite file or a live database."""
     for table, name in dataset_of.items():
-        keys = sqlite_keys(path, table)
+        keys = keys_of(table)
         rules = datasets[name]
         if keys.primary_key:
             rules["primary_key"] = keys.primary_key

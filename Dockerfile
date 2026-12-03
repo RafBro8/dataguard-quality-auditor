@@ -10,7 +10,7 @@ COPY src ./src
 COPY data ./data
 COPY rules ./rules
 
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[excel,postgres,mysql]"
 
 ENTRYPOINT ["dataguard"]
 CMD ["validate", "--config", "rules/ecommerce.yml", "--report-dir", "reports/latest", "--allow-issues"]

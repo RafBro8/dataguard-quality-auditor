@@ -4,8 +4,8 @@
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
 ![Runs in the browser](https://img.shields.io/badge/runs_in-the_browser-0F766E)
 
-**Catch bad data before it costs you.** DataGuard checks spreadsheets and CSV exports and tells you
-exactly which row and cell to fix: duplicate IDs, bad email addresses, impossible dates, negative
+**Catch bad data before it costs you.** DataGuard checks spreadsheets, data files and live databases
+and tells you exactly which row and cell to fix: duplicate IDs, bad email addresses, impossible dates, negative
 prices, misspelled categories, misaligned rows, and orders that don't add up.
 
 **Try it: [dataguard-quality-auditor.vercel.app](https://dataguard-quality-auditor.vercel.app)**.
@@ -33,6 +33,8 @@ the two samples. It runs entirely in your browser, so your data is never uploade
 - **Lets you change the checks.** Adjust them column by column, or write rules that tie files
   together (every order's customer must exist; order totals must match their items). Save them
   as a rules file and run the same checks on next month's export.
+- **Checks live databases too.** From the command line, PostgreSQL, MySQL and MariaDB:
+  `dataguard connect` asks for what it needs, picks the checks, and opens the report.
 - **Fits into automation.** The same engine runs from the command line and in CI, with JSON and
   HTML reports and a quality gate that fails the build when the data isn't good enough.
 
@@ -50,7 +52,7 @@ your disk into your browser's memory and nowhere else.
 | | Where | Rules come from |
 | --- | --- | --- |
 | **Website** | `web/` (React, Vite, Tailwind, Pyodide) | Suggested from the data, edited on the page, or a rules file dropped in with the data |
-| **Command line** | `dataguard validate` | A YAML rules file |
+| **Command line** | `dataguard validate`, `dataguard connect` | A YAML rules file, or suggested from a database's data |
 | **CI** | GitHub Actions, Docker | A YAML rules file, with `--fail-under` as the gate |
 
 A 100,000-row export (8 MB) takes about eight seconds in the browser.
@@ -91,7 +93,8 @@ Issues:
 | `--fail-under N` | Exit 1 only if the quality score is below `N` |
 | `--allow-issues` | Exit 0 even when problems are found, for generating reports |
 
-By default the command exits 1 whenever anything is wrong, so it can stop a pipeline.
+By default the command exits 1 whenever anything is wrong, so it can stop a pipeline, and 2 when
+the check couldn't run at all (a mistake in the rules, a database it couldn't reach).
 
 **The quality score** is the share of rows with no problems: 80 means eight rows in ten are clean.
 The sample scores 55 because its sixteen problems sit on nine of its twenty rows. A problem that
@@ -173,11 +176,98 @@ whatever the rules say.
 Rules are checked before anything runs. A misspelt check, a column that isn't in the file or a
 source that wasn't provided comes back as a sentence saying what to fix.
 
+## Live databases
+
+From the command line, DataGuard checks PostgreSQL, MySQL and MariaDB databases directly. The
+website can't: a browser can't open a database connection, and a server in between would have to
+hold your password. To check a table on the website, export it to CSV, JSON or SQLite first.
+
+```bash
+pip install -e ".[postgres]"        # or ".[mysql]"
+dataguard connect postgresql://reader@db.example.com/shop
+```
+
+```text
+DataGuard: checking the PostgreSQL database "shop" on db.example.com as reader
+Password for reader on db.example.com (hidden, Enter for none):
+Connected.
+Found 2 tables: customers, orders.
+Check which tables? Press Enter for all, or type names with commas:
+Read customers: 8 rows
+Read orders: 10 rows
+
+Issues found: 5
+- [HIGH] customers id 3 field 'email': 'cy@example' doesn't look like an email address.
+- [CRITICAL] orders id 104 field 'customer_id': Value '99' does not exist in customers.id.
+...
+Checks saved to shop-rules.yml.
+Report saved to dataguard-report/audit-report.html and opened in your browser.
+Run the same check later with:
+  dataguard validate --config shop-rules.yml --report-dir dataguard-report
+```
+
+Leave the URL out and `dataguard connect` asks for the database, host, port, name and user one at a
+time. It suggests checks from the data the same way the website does, and the database's own
+primary and foreign keys become checks, so an order pointing at a customer who doesn't exist is
+caught. The checks are saved as a rules file to edit and run again with `dataguard validate`, by
+hand or in CI.
+
+In a rules file, databases are listed under `connections` and datasets name a table or a query:
+
+```yaml
+connections:
+  shop: env:SHOP_DATABASE_URL            # the whole URL, from an environment variable
+  # shop: { url: postgresql://reader@db.example.com/shop, password: env:SHOP_DB_PASSWORD }
+  # shop: postgresql://reader@db.example.com/shop     (the password is asked for)
+
+datasets:
+  customers:
+    database: shop
+    table: customers                     # or schema.table
+  orders:
+    database: shop
+    table: orders
+    where: "placed >= current_date - 30" # only recent rows
+    limit: 200000                        # at most this many rows (default 1,000,000)
+    relationships:
+      - field: customer_id
+        references: { dataset: customers, field: id }
+  big_spenders:
+    database: shop
+    query: "SELECT customer_id, sum(total) AS spent FROM orders GROUP BY customer_id"
+```
+
+How it stays safe:
+
+- **No passwords in files.** A rules file whose URL holds a password is refused. The password comes
+  from an environment variable (a CI secret) or is typed, hidden, and kept in memory only. It is
+  removed from every error message.
+- **Read-only.** Everything is read inside a read-only transaction, and a `query` must be a single
+  `SELECT`. A database user with read-only rights is still the best protection: use one.
+- **A time limit.** No query runs longer than five minutes.
+
+How it reads:
+
+- **In key order.** Tables are read in primary-key order, so "the first million rows" means the
+  same rows each run, and problems name the record: `orders id 104`, not a row number.
+- **Links into a cut-down table.** When a table is cut down by `where` or `limit`, a link into it
+  that seems broken is looked up in the whole table before it's reported.
+- **Memory.** Rows are held in memory while the checks run. A 300,000-row table takes about 13
+  seconds with the database on the same machine, most of it reading.
+
 ## In CI
 
 ```yaml
 - run: pip install "dataguard-quality-auditor[excel] @ git+https://github.com/RafBro8/dataguard-quality-auditor"
 - run: dataguard validate --config rules/my-data.yml --report-dir reports --fail-under 95
+```
+
+A database in CI, with its URL kept as a repository secret:
+
+```yaml
+- run: dataguard validate --config rules/shop-db.yml --fail-under 99
+  env:
+    SHOP_DATABASE_URL: ${{ secrets.SHOP_DATABASE_URL }}
 ```
 
 Or with Docker, from a clone:
@@ -188,14 +278,17 @@ docker run --rm -v "$PWD/reports:/app/reports/latest" dataguard
 ```
 
 This repository's own workflow runs the Python tests and lint, both sample audits (the messy one
-must stay above 20, the clean one at 100), the web app's unit tests and build, end-to-end tests of
-the website with the real engine in Chromium, and a Docker build and smoke test.
+must stay above 20, the clean one at 100), the database tests against real PostgreSQL and MySQL
+servers, the web app's unit tests and build, end-to-end tests of the website with the real engine
+in Chromium, and a Docker build and smoke test.
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest                      # engine, loaders, suggested checks, rules files, CLI, reports
+pytest                      # engine, loaders, suggested checks, rules files, CLI, reports,
+                            # databases (on SQLite; set DATAGUARD_TEST_POSTGRES_URL and
+                            # DATAGUARD_TEST_MYSQL_URL to run them on real servers too)
 ruff check .
 
 cd web
@@ -216,7 +309,9 @@ run the same code. The website deploys to Vercel from `main` (`vercel.json`).
 | `src/dataguard/infer.py` | Suggesting checks for a file that arrives without rules |
 | `src/dataguard/rulesfile.py` | Checking a person's rules before they run, writing them as YAML |
 | `src/dataguard/reporting.py` | JSON and HTML reports |
-| `src/dataguard/cli.py` | `dataguard validate` |
+| `src/dataguard/databases.py` | Connecting to PostgreSQL and MySQL, read-only, and reading tables and queries |
+| `src/dataguard/connect.py` | `dataguard connect`, the guided check of a database |
+| `src/dataguard/cli.py` | `dataguard validate` and `dataguard connect` |
 | `web/src/engine/worker.ts` | Pyodide in a Web Worker, and the bridge to the engine |
 | `web/e2e/` | End-to-end tests and the files they use |
 | `rules/`, `data/` | The two sample scenarios |
