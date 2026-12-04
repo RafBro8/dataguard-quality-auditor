@@ -187,6 +187,16 @@ pip install -e ".[postgres]"        # or ".[mysql]"
 dataguard connect postgresql://reader@db.example.com/shop
 ```
 
+Or with nothing installed but [uv](https://docs.astral.sh/uv/), which fetches Python and DataGuard
+itself. The website's **Databases** section writes this command for your database:
+
+```bash
+uvx --from "dataguard-quality-auditor[postgres] @ https://github.com/RafBro8/dataguard-quality-auditor/archive/refs/heads/main.zip" python -m dataguard connect "postgresql://reader@db.example.com/shop"
+```
+
+`python -m dataguard` is the same as `dataguard`, for computers whose security policy only lets
+approved programs run.
+
 ```text
 DataGuard: checking the PostgreSQL database "shop" on db.example.com as reader
 Password for reader on db.example.com (hidden, Enter for none):

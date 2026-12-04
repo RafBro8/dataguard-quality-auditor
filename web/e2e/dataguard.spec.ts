@@ -195,3 +195,29 @@ test("a SQLite database is checked table by table, links included", async ({ pag
   await openChecks(page);
   await expect(page.getByText("Every customer_id points to a real row in shop customers (by id).")).toBeVisible();
 });
+
+test("the database section writes the command, and nothing typed leaves the page", async ({ page }) => {
+  const requested: string[] = [];
+  page.on("request", (request) => requested.push(request.url() + " " + (request.postData() ?? "")));
+  await page.goto("/#databases");
+
+  const section = page.locator("#databases");
+  await expect(section.getByText("Fill in the host, database name and user name")).toBeVisible();
+  await section.getByRole("radio", { name: "MySQL, MariaDB" }).click();
+  await section.getByLabel("Host", { exact: true }).fill("db.acme-internal.test");
+  await section.getByLabel("Database name").fill("orders_live");
+  await section.getByLabel("User name").fill("auditor");
+  await section.getByLabel("Tables (optional)").fill("orders, customers");
+  await section.getByLabel(/encrypted connection/).check();
+
+  await expect(section.getByText(/python -m dataguard connect/)).toContainText(
+    '"mysql://auditor@db.acme-internal.test/orders_live?ssl-mode=REQUIRED" --tables orders,customers',
+  );
+  await expect(section.getByText(/dataguard-quality-auditor\[mysql\]/).first()).toBeVisible();
+  // A table name that would break the command is flagged, and no command is offered.
+  await section.getByLabel("Tables (optional)").fill("orders; drop table x");
+  await expect(section.getByText(/is not a table name/)).toBeVisible();
+  await expect(section.getByRole("button", { name: "Copy the check command" })).toBeHidden();
+
+  expect(requested.filter((r) => r.includes("acme-internal") || r.includes("auditor")), "requests carrying what was typed").toEqual([]);
+});

@@ -18,6 +18,9 @@ export function Header({ onHome }: { onHome: () => void }) {
           <a href="#how" onClick={onHome} className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900 sm:block">
             How it works
           </a>
+          <a href="#databases" onClick={onHome} className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900 sm:block">
+            Databases
+          </a>
           <a
             href="https://github.com/RafBro8/dataguard-quality-auditor"
             target="_blank"
