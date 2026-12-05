@@ -12,7 +12,7 @@ prices, misspelled categories, misaligned rows, and orders that don't add up.
 Drop in a CSV, Excel, JSON or SQLite file, paste cells straight from a spreadsheet, or open one of
 the two samples. It runs entirely in your browser, so your data is never uploaded anywhere.
 
-![The results of checking a customer list: a verdict, a quality score, and the problems by type](docs/images/web-results.png)
+![The results of checking a customer list: a verdict, a quality score, and the problems by type](https://raw.githubusercontent.com/RafBro8/dataguard-quality-auditor/main/docs/images/web-results.png)
 
 ## What it does
 
@@ -40,7 +40,7 @@ the two samples. It runs entirely in your browser, so your data is never uploade
 
 | See the problems in the data | Change what gets checked |
 | --- | --- |
-| ![Problem cells marked in the data table](docs/images/web-data.png) | ![The column-by-column check editor](docs/images/web-rule-editor.png) |
+| ![Problem cells marked in the data table](https://raw.githubusercontent.com/RafBro8/dataguard-quality-auditor/main/docs/images/web-data.png) | ![The column-by-column check editor](https://raw.githubusercontent.com/RafBro8/dataguard-quality-auditor/main/docs/images/web-rule-editor.png) |
 
 ## One engine, three places
 
@@ -100,14 +100,14 @@ the check couldn't run at all (a mistake in the rules, a database it couldn't re
 The sample scores 55 because its sixteen problems sit on nine of its twenty rows. A problem that
 belongs to no single row, such as a missing column, counts as one bad row.
 
-Committed sample reports: [HTML](docs/sample-reports/failing-audit-report.html) ·
-[JSON](docs/sample-reports/failing-audit-report.json)
+Committed sample reports: [HTML](https://github.com/RafBro8/dataguard-quality-auditor/blob/main/docs/sample-reports/failing-audit-report.html) ·
+[JSON](https://github.com/RafBro8/dataguard-quality-auditor/blob/main/docs/sample-reports/failing-audit-report.json)
 
 ## Rules files
 
 A rules file lists the datasets to check and what each must satisfy. The website writes one for
 you: check a file, click **Download rules** on the **What we checked** tab, and keep it next to the
-data. An example based on [`rules/ecommerce.yml`](rules/ecommerce.yml):
+data. An example based on [`rules/ecommerce.yml`](https://github.com/RafBro8/dataguard-quality-auditor/blob/main/rules/ecommerce.yml):
 
 ```yaml
 datasets:
@@ -326,6 +326,10 @@ run the same code. The website deploys to Vercel from `main` (`vercel.json`).
 | `web/e2e/` | End-to-end tests and the files they use |
 | `rules/`, `data/` | The two sample scenarios |
 | `docs/architecture.md` | How the pieces fit together |
+
+## Licence
+
+DataGuard is free to use, including at work, under the [Elastic License 2.0](https://github.com/RafBro8/dataguard-quality-auditor/blob/main/LICENSE). You may use it, change it and share it. You may not offer it to others as a hosted or managed service.
 
 ---
 

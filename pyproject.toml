@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,9 +8,29 @@ version = "0.1.0"
 description = "Check spreadsheets, data files and live databases for data quality problems, with CI quality gates."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "Elastic-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Good Looking Digital", email = "hello@goodlookingdigital.com" }]
+keywords = ["data quality", "data validation", "csv", "excel", "postgresql", "mysql", "ci"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Database",
+  "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
   "PyYAML>=6.0.2",
 ]
+
+[project.urls]
+Homepage = "https://dataguard-quality-auditor.vercel.app"
+Source = "https://github.com/RafBro8/dataguard-quality-auditor"
+Issues = "https://github.com/RafBro8/dataguard-quality-auditor/issues"
 
 [project.optional-dependencies]
 excel = [
