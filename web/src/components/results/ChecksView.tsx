@@ -24,7 +24,7 @@ interface Props {
 const ORIGIN = {
   suggested: {
     icon: Sparkles,
-    text: "These checks were picked from what's in your files. A check only switches on when the data clearly calls for it, for example a column that is almost all dates, so you aren't buried in false alarms.",
+    text: "DataGuard picked these checks by looking at your files, and only where the data clearly calls for them, so you are not buried in false alarms. They are a starting point: you know your business better than any automatic guess. Edit them, or add your own, such as which values a column may hold or the lowest number it may contain, then download your rules to run the same checks next time.",
   },
   custom: { icon: PencilLine, text: "You've edited these checks. Download them to run exactly the same checks on next month's file." },
   file: { icon: FileCog, text: "These checks came from the rules file you dropped in with your data." },
@@ -80,7 +80,7 @@ export function ChecksView({ rules, rulesYaml, origin, datasets, onRun, onReset,
             className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
           >
             <PencilLine className="h-4 w-4" aria-hidden="true" />
-            {origin === "sample" || origin === "sample-edited" ? "Change the rules" : "Edit checks"}
+            {origin === "sample" || origin === "sample-edited" ? "Change the rules" : "Edit or add checks"}
           </button>
           {onReset && (
             <button

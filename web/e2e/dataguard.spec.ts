@@ -61,7 +61,7 @@ test("changing a check and running again updates the results", async ({ page }) 
   await problems(page, 10);
 
   await openChecks(page);
-  await page.getByRole("button", { name: "Edit checks" }).click();
+  await page.getByRole("button", { name: "Edit or add checks" }).click();
   // Allow negative totals: the one "Number too low" problem should go.
   await page.getByLabel("Lowest allowed Total").fill("");
   await page.getByRole("button", { name: "Run with these checks" }).click();
@@ -75,7 +75,7 @@ test("a mistake in the rules is explained, not crashed on", async ({ page }) => 
   await problems(page, 10);
 
   await openChecks(page);
-  await page.getByRole("button", { name: "Edit checks" }).click();
+  await page.getByRole("button", { name: "Edit or add checks" }).click();
   await page.getByRole("tab", { name: /Rules file/ }).click();
   const yaml = page.getByLabel("Rules file");
   await yaml.fill((await yaml.inputValue()).replace("type: decimal", "type: money"));
