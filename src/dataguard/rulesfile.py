@@ -61,7 +61,7 @@ def parse_rules(text: str) -> dict[str, Any]:
     except yaml.YAMLError as error:
         mark = getattr(error, "problem_mark", None)
         where = f" on line {mark.line + 1}" if mark else ""
-        raise RulesError([f"The rules couldn't be read{where}. Check the indentation."]) from error
+        raise RulesError([f"The rules could not be read{where}. Check the indentation."]) from error
     if not isinstance(config, dict):
         raise RulesError(["Rules must start with 'datasets:'."])
     return config
@@ -94,7 +94,7 @@ def check_rules(
 
     problems: list[str] = []
     for unknown in sorted(set(config) - {"datasets", "reconciliation_rules", "connections"}):
-        problems.append(f"'{unknown}' isn't something rules can contain.")
+        problems.append(f"'{unknown}' is not something rules can contain.")
 
     connections = config.get("connections") or {}
     if not isinstance(connections, dict):
@@ -126,12 +126,12 @@ def check_dataset(
 
     def column_exists(column: object, what: str) -> None:
         if known is not None and column not in known:
-            problems.append(f"{name}: {what} '{column}' isn't a column in this file.")
+            problems.append(f"{name}: {what} '{column}' is not a column in this file.")
 
     if not dataset.get("source") and not dataset.get("database"):
         problems.append(f"{name}: needs a 'source', the file it checks.")
     for unknown in sorted(set(dataset) - DATASET_KEYS):
-        problems.append(f"{name}: '{unknown}' isn't a setting DataGuard knows.")
+        problems.append(f"{name}: '{unknown}' is not a setting DataGuard knows.")
 
     if dataset.get("primary_key"):
         column_exists(dataset["primary_key"], "the ID column")
@@ -154,7 +154,7 @@ def check_dataset(
             )
         elif target not in datasets:
             problems.append(
-                f"{name}: a relationship points at '{target}', which isn't in the rules."
+                f"{name}: a relationship points at '{target}', which is not in the rules."
             )
         else:
             column_exists(relationship["field"], "the relationship column")
@@ -162,7 +162,7 @@ def check_dataset(
             if target_columns is not None and reference["field"] not in target_columns:
                 problems.append(
                     f"{name}: a relationship points at {target}.{reference['field']}, "
-                    f"which isn't a column in {target}."
+                    f"which is not a column in {target}."
                 )
 
     # Columns this dataset is known to have: the file's own, or, when the
@@ -222,7 +222,7 @@ def check_database_dataset(
         problems.append(f"{name}: has both a source file and a database. Pick one.")
     if dataset["database"] not in connections:
         problems.append(
-            f"{name}: database '{dataset['database']}' isn't listed under connections."
+            f"{name}: database '{dataset['database']}' is not listed under connections."
         )
     if "sheet" in dataset:
         problems.append(f"{name}: sheet is for Excel files, not databases.")
@@ -250,18 +250,18 @@ def check_field(label: str, rules: dict[str, Any]) -> list[str]:
         return [f"{label}: its checks should be listed underneath it."]
 
     problems = [
-        f"{label}: '{unknown}' isn't a check DataGuard knows."
+        f"{label}: '{unknown}' is not a check DataGuard knows."
         for unknown in sorted(set(rules) - FIELD_KEYS)
     ]
     kind = rules.get("type")
     if kind is not None and kind not in TYPES:
         problems.append(
-            f"{label}: type '{kind}' isn't one DataGuard knows. Use {', '.join(TYPES)}."
+            f"{label}: type '{kind}' is not one DataGuard knows. Use {', '.join(TYPES)}."
         )
     if "format" in rules and rules["format"] not in DATE_FORMAT_LABELS:
         options = ", ".join(DATE_FORMAT_LABELS)
         problems.append(
-            f"{label}: date format '{rules['format']}' isn't supported. Use one of {options}."
+            f"{label}: date format '{rules['format']}' is not supported. Use one of {options}."
         )
     if "format" in rules and kind != "date":
         problems.append(f"{label}: a date format only applies to type: date.")
@@ -292,13 +292,13 @@ def check_reconciliation(rules: object, datasets: dict[str, Any]) -> list[str]:
         rule = rule or {}
         name = rule.get("name", "a reconciliation rule")
         if rule.get("dataset") not in datasets:
-            problems.append(f"{name}: dataset '{rule.get('dataset')}' isn't in the rules.")
+            problems.append(f"{name}: dataset '{rule.get('dataset')}' is not in the rules.")
         target = rule.get("equals_sum") or rule.get("requires_match")
         if not target:
             problems.append(f"{name}: needs equals_sum or requires_match.")
         elif target.get("dataset") not in datasets:
             problems.append(
-                f"{name}: it refers to '{target.get('dataset')}', which isn't in the rules."
+                f"{name}: it refers to '{target.get('dataset')}', which is not in the rules."
             )
         if (
             "equals_sum" in rule
@@ -332,6 +332,6 @@ def match_sources(config: dict[str, Any], available: list[str]) -> list[str]:
             dataset["source"] = found
         else:
             problems.append(
-                f"{name}: the rules expect a file called {wanted}, which wasn't provided."
+                f"{name}: the rules expect a file called {wanted}, which was not provided."
             )
     return problems

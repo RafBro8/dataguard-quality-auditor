@@ -58,7 +58,7 @@ def test_json_that_isnt_records_says_what_it_needs(tmp_path: Path) -> None:
     with pytest.raises(UnsupportedFileError, match="list of records"):
         read_table(write_json(tmp_path / "config.json", {"theme": "dark"}))
     (tmp_path / "broken.json").write_text('[{"id": 1},', encoding="utf-8")
-    with pytest.raises(UnsupportedFileError, match="isn't valid JSON"):
+    with pytest.raises(UnsupportedFileError, match="is not valid JSON"):
         read_table(tmp_path / "broken.json")
 
 
@@ -148,5 +148,5 @@ def test_a_database_s_own_keys_and_links_become_checks(tmp_path: Path) -> None:
 
 def test_a_file_that_isnt_a_database_says_so(tmp_path: Path) -> None:
     (tmp_path / "notes.db").write_text("just some text", encoding="utf-8")
-    with pytest.raises(UnsupportedFileError, match="couldn't be opened as a SQLite database"):
+    with pytest.raises(UnsupportedFileError, match="could not be opened as a SQLite database"):
         read_table(tmp_path / "notes.db")

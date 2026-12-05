@@ -28,7 +28,7 @@ export function describeChecks(rules: DatasetRules): string[] {
     if (f.type === "email") parts.push("looks like an email address");
     if (f.type === "date") {
       parts.push(`is a date written as ${DATE_LABELS[f.format ?? "%Y-%m-%d"] ?? f.format}`);
-      if (f.not_future) parts.push("isn't in the future");
+      if (f.not_future) parts.push("is not in the future");
     }
     if (f.type === "decimal") {
       parts.push(f.min === 0 ? "is a number, and not negative" : f.min !== undefined ? `is a number of at least ${f.min}` : "is a number");

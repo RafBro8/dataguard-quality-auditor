@@ -53,7 +53,7 @@ export function App() {
       setView({
         kind: "error",
         source,
-        message: rulesFile ? `The rules file can't run as it is: ${err.problems.join(" ")}` : err instanceof Error ? err.message : String(err),
+        message: rulesFile ? `The rules file cannot run as it is: ${err.problems.join(" ")}` : err instanceof Error ? err.message : String(err),
         fileProblem: err instanceof FileProblem || rulesFile,
       });
     }
@@ -119,7 +119,7 @@ export function App() {
         <div
           className="fixed inset-0 z-40 grid place-items-center bg-slate-900/30 p-4 backdrop-blur-sm"
           role="alertdialog"
-          aria-label={view.fileProblem ? "This file couldn't be checked" : "The audit couldn't run"}
+          aria-label={view.fileProblem ? "This file could not be checked" : "The audit could not run"}
         >
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200">
             {view.fileProblem ? (
@@ -127,7 +127,7 @@ export function App() {
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600">
                   <FileWarning className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <h2 className="mt-4 text-lg font-semibold">This file couldn't be checked</h2>
+                <h2 className="mt-4 text-lg font-semibold">This file could not be checked</h2>
                 <p className="mt-1 text-sm text-slate-600">{view.message}</p>
               </>
             ) : (
@@ -135,9 +135,9 @@ export function App() {
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-rose-600">
                   <TriangleAlert className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <h2 className="mt-4 text-lg font-semibold">The audit couldn't run</h2>
+                <h2 className="mt-4 text-lg font-semibold">The audit could not run</h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  The checker didn't start in this browser. Check your connection and try again; it needs to download once.
+                  The checker did not start in this browser. Check your connection and try again; it needs to download once.
                 </p>
                 <p className="mt-3 rounded-lg bg-slate-50 p-3 font-mono text-xs break-words text-slate-500">{view.message}</p>
               </>

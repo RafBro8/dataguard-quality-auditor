@@ -46,7 +46,7 @@ const TERMINAL = [
   { text: "" },
   { text: "Issues found: 5", strong: true },
   { text: "Quality score: 99.97%", strong: true },
-  { text: "- customers id 3 field 'email': 'cy@example' doesn't look like an email address.", tone: "amber" },
+  { text: "- customers id 3 field 'email': 'cy@example' does not look like an email address.", tone: "amber" },
   { text: "- orders id 104 field 'customer_id': Value '99' does not exist in customers.id.", tone: "rose" },
   { text: "..." },
   { text: "Report saved to dataguard-report/audit-report.html and opened in your browser.", tone: "teal" },

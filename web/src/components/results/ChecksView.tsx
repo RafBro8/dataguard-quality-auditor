@@ -26,7 +26,7 @@ const ORIGIN = {
     icon: Sparkles,
     text: "DataGuard picked these checks by looking at your files, and only where the data clearly calls for them, so you are not buried in false alarms. They are a starting point: you know your business better than any automatic guess. Edit them, or add your own, such as which values a column may hold or the lowest number it may contain, then download your rules to run the same checks next time.",
   },
-  custom: { icon: PencilLine, text: "You've edited these checks. Download them to run exactly the same checks on next month's file." },
+  custom: { icon: PencilLine, text: "You have edited these checks. Download them to run exactly the same checks on next month's file." },
   file: { icon: FileCog, text: "These checks came from the rules file you dropped in with your data." },
   sample: {
     icon: FlaskConical,
@@ -34,7 +34,7 @@ const ORIGIN = {
   },
   "sample-edited": {
     icon: PencilLine,
-    text: "You've changed this sample's rules. The results above are from your version; go back to the original whenever you like.",
+    text: "You have changed this sample's rules. The results above are from your version; go back to the original whenever you like.",
   },
 } as const;
 
@@ -157,7 +157,7 @@ function ChangeSummary({ change }: { change: IssueChange }) {
   const diff = after - before;
   const headline =
     removed.length === 0 && added.length === 0
-      ? `Your change didn't alter the results: the same ${after} ${after === 1 ? "problem is" : "problems are"} flagged.`
+      ? `Your change did not alter the results: the same ${after} ${after === 1 ? "problem is" : "problems are"} flagged.`
       : diff === 0
         ? `Your change swapped which problems are flagged (still ${after}).`
         : `Your change: ${Math.abs(diff)} ${diff < 0 ? "fewer" : "more"} ${Math.abs(diff) === 1 ? "problem" : "problems"} (${before} → ${after}).`;

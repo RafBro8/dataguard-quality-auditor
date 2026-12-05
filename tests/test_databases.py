@@ -66,10 +66,10 @@ def test_connections_that_keep_the_password_out_are_accepted(value: object) -> N
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        ("oracle://db/shop", "isn't a database URL"),
-        ("env:shop-url", "isn't a valid environment variable name"),
+        ("oracle://db/shop", "is not a database URL"),
+        ("env:shop-url", "is not a valid environment variable name"),
         ({"url": "postgresql://r@h/db", "password": "hunter2"}, "must be env:"),
-        ({"url": "postgresql://r@h/db", "pass": "env:X"}, "'pass' isn't a connection setting"),
+        ({"url": "postgresql://r@h/db", "pass": "env:X"}, "'pass' is not a connection setting"),
         (42, "should be a database URL"),
     ],
 )
@@ -111,7 +111,7 @@ def test_database_datasets_are_checked_before_anything_connects() -> None:
     assert not [p for p in problems if p.startswith("orders:")]
     assert "both: needs a table or a query (one, not both)." in problems
     assert "neither: needs a table or a query (one, not both)." in problems
-    assert "elsewhere: database 'warehouse' isn't listed under connections." in problems
+    assert "elsewhere: database 'warehouse' is not listed under connections." in problems
     assert any(p.startswith("count: limit must be a whole number") for p in problems)
     assert "stray: where only apply with database:." in problems
 
@@ -161,7 +161,7 @@ def test_the_password_comes_from_the_environment_or_is_asked_for(
 def test_a_missing_environment_variable_says_which(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("NOT_SET_ANYWHERE", raising=False)
 
-    with pytest.raises(DatabaseError, match="NOT_SET_ANYWHERE isn't set"):
+    with pytest.raises(DatabaseError, match="NOT_SET_ANYWHERE is not set"):
         resolve_connection("shop", "env:NOT_SET_ANYWHERE", None)
 
 
@@ -294,7 +294,7 @@ def shop(request: pytest.FixtureRequest, tmp_path: Path) -> str:
     else:
         url = SERVERS[request.param] or ""
         if not url:
-            pytest.skip(f"DATAGUARD_TEST_{request.param.upper()}_URL isn't set")
+            pytest.skip(f"DATAGUARD_TEST_{request.param.upper()}_URL is not set")
     seed(url)
     return url
 
@@ -464,7 +464,7 @@ def test_a_wrong_password_is_explained_without_showing_it(shop: str) -> None:
         Database(Connection("shop", url, "wrong-password-123", "env:SHOP_PW"))
 
     message = str(error.value)
-    assert message.startswith("Couldn't connect to the ")
+    assert message.startswith("Could not connect to the ")
     assert "Check the user name and the password (from env:SHOP_PW)" in message
     assert "wrong-password-123" not in message
 
@@ -518,7 +518,7 @@ def test_an_unreachable_database_is_a_clear_error_not_a_traceback(
 
     err = capsys.readouterr().err
     assert code == 2
-    assert "DataGuard couldn't run: Couldn't connect to the PostgreSQL database" in err
+    assert "DataGuard could not run: Could not connect to the PostgreSQL database" in err
     assert "Check the host, port and database name" in err
     assert "not-shown-anywhere" not in err
 

@@ -67,7 +67,7 @@ test("changing a check and running again updates the results", async ({ page }) 
   await page.getByRole("button", { name: "Run with these checks" }).click();
 
   await problems(page, 9);
-  await expect(page.getByText("You've edited these checks.", { exact: false })).toBeVisible();
+  await expect(page.getByText("You have edited these checks.", { exact: false })).toBeVisible();
 });
 
 test("sheets can be linked and totals checked without writing a rules file", async ({ page }) => {
@@ -103,7 +103,7 @@ test("a mistake in the rules is explained, not crashed on", async ({ page }) => 
   await yaml.fill((await yaml.inputValue()).replace("type: decimal", "type: money"));
   await page.getByRole("button", { name: "Run with these checks" }).click();
 
-  await expect(page.getByRole("alert")).toContainText("type 'money' isn't one DataGuard knows");
+  await expect(page.getByRole("alert")).toContainText("type 'money' is not one DataGuard knows");
   // Still on the editor, with the visitor's text intact.
   await expect(yaml).toHaveValue(/type: money/);
 });
@@ -126,7 +126,7 @@ test("a saved rules file runs exactly its own checks", async ({ page }) => {
   await expect(page.getByText("These checks came from the rules file you dropped in with your data.")).toBeVisible();
 });
 
-test("a rules file that needs a file you didn't add says which", async ({ page }) => {
+test("a rules file that needs a file you did not add says which", async ({ page }) => {
   const rules = "datasets:\n  orders:\n    source: orders.csv\n";
   await upload(page, [csvFile(), { name: "rules.yml", mimeType: "text/yaml", buffer: Buffer.from(rules) }]);
 
@@ -171,7 +171,7 @@ test("changing a sample's rules shows which problems that changes, and can be un
   await page.getByRole("button", { name: "Run with these checks" }).click();
 
   await problems(page, 15);
-  await expect(page.getByText("You've changed this sample's rules.", { exact: false })).toBeVisible();
+  await expect(page.getByText("You have changed this sample's rules.", { exact: false })).toBeVisible();
   // ...and says exactly which problem the change took away.
   const summary = page.getByRole("status").filter({ hasText: "Your change" });
   await expect(summary).toContainText("Your change: 1 fewer problem (16 → 15).");

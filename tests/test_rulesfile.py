@@ -45,18 +45,18 @@ def test_mistakes_are_explained_rather_than_crashing() -> None:
     problems = check_rules(config, columns={"products": ["sku", "price", "added", "name", "maker"]})
 
     assert problems == [
-        "'extras' isn't something rules can contain.",
-        "products: 'colour' isn't a setting DataGuard knows.",
-        "products: the ID column 'id' isn't a column in this file.",
-        "products.price: type 'money' isn't one DataGuard knows. Use decimal, date, email.",
+        "'extras' is not something rules can contain.",
+        "products: 'colour' is not a setting DataGuard knows.",
+        "products: the ID column 'id' is not a column in this file.",
+        "products.price: type 'money' is not one DataGuard knows. Use decimal, date, email.",
         "products.price: a lowest value only applies to type: decimal.",
         "products.price: the lowest value must be a number.",
-        "products.added: date format '%B %Y' isn't supported. Use one of %Y-%m-%d, %m/%d/%Y, "
+        "products.added: date format '%B %Y' is not supported. Use one of %Y-%m-%d, %m/%d/%Y, "
         "%d/%m/%Y, %d.%m.%Y.",
         "products.added: not_future must be true or false.",
         "products.name: a lowest value only applies to type: decimal.",
         "products.name: allowed_values must be a list with at least one value.",
-        "products: a relationship points at 'makers', which isn't in the rules.",
+        "products: a relationship points at 'makers', which is not in the rules.",
     ]
 
 
@@ -98,5 +98,5 @@ def test_saved_rules_find_their_files_by_name() -> None:
     assert config["datasets"]["customers"]["source"] == "customers.csv"
     assert config["datasets"]["orders"]["source"] == "orders.csv"
     assert problems == [
-        "payments: the rules expect a file called payments.csv, which wasn't provided."
+        "payments: the rules expect a file called payments.csv, which was not provided."
     ]

@@ -172,7 +172,7 @@ export function DataView({ datasets, issues, focus, onSelect }: Props) {
           ))}
           <span className="inline-flex items-center gap-1.5">
             <MousePointerClick className="h-3.5 w-3.5" aria-hidden="true" />
-            Click a marked cell to see what's wrong
+            Click a marked cell to see what is wrong
           </span>
         </div>
       )}

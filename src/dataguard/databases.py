@@ -76,7 +76,7 @@ def connection_problems(name: str, value: object) -> list[str]:
         return url_problems(label, value)
     if isinstance(value, dict):
         problems = [
-            f"{label}: '{key}' isn't a connection setting. Use url and password."
+            f"{label}: '{key}' is not a connection setting. Use url and password."
             for key in sorted(set(value) - {"url", "password"})
         ]
         url = value.get("url")
@@ -105,7 +105,7 @@ def env_problems(label: str, value: str) -> list[str]:
     variable = value[len(ENV_PREFIX) :]
     if ENV_NAME.match(variable):
         return []
-    return [f"{label}: '{variable}' isn't a valid environment variable name."]
+    return [f"{label}: '{variable}' is not a valid environment variable name."]
 
 
 def url_problems(label: str, url: str, allow_password: bool = False) -> list[str]:
@@ -115,7 +115,7 @@ def url_problems(label: str, url: str, allow_password: bool = False) -> list[str
     scheme = parts.scheme.split("+", 1)[0].lower()
     if "://" not in url or scheme not in BACKENDS:
         return [
-            f"{label}: '{url_without_password(url)}' isn't a database URL DataGuard can use. "
+            f"{label}: '{url_without_password(url)}' is not a database URL DataGuard can use. "
             "Start it with postgresql:// or mysql://."
         ]
     if parts.password and not allow_password:
@@ -245,7 +245,7 @@ def read_env(name: str, value: str) -> str:
     found = os.environ.get(variable)
     if not found:
         raise DatabaseError(
-            f"connections.{name}: the environment variable {variable} isn't set. "
+            f"connections.{name}: the environment variable {variable} is not set. "
             f"Set it before running the check (in CI, as a secret)."
         )
     return found
@@ -518,7 +518,7 @@ def create_engine(connection: Connection):  # noqa: ANN201 - a SQLAlchemy Engine
     except Exception as error:  # noqa: BLE001 - a malformed URL, said plainly
         reason = scrub(str(error), connection)
         raise DatabaseError(
-            f"connections.{connection.name}: the URL couldn't be used ({reason})."
+            f"connections.{connection.name}: the URL could not be used ({reason})."
         ) from None
 
 
@@ -574,7 +574,7 @@ def friendly_error(
     else:
         hint = ""
     verb = "connect to" if connecting else "read from"
-    return DatabaseError(f"Couldn't {verb} the {connection.described}: {message}.{hint}")
+    return DatabaseError(f"Could not {verb} the {connection.described}: {message}.{hint}")
 
 
 def driver_message(error: BaseException) -> str:
@@ -669,7 +669,7 @@ def load_database_datasets(
         if connection_name not in databases:
             if connection_name not in connections:
                 raise DatabaseError(
-                    f"{name}: database '{connection_name}' isn't listed under connections."
+                    f"{name}: database '{connection_name}' is not listed under connections."
                 )
             databases[connection_name] = Database.open(
                 connection_name, connections[connection_name], ask

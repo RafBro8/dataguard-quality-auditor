@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Where to write the report (default: dataguard-report).",
     )
     connect_parser.add_argument(
-        "--no-open", action="store_true", help="Don't open the report in the browser."
+        "--no-open", action="store_true", help="Do not open the report in the browser."
     )
 
     args = parser.parse_args(argv)
@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"- {problem}", file=sys.stderr)
         return COULD_NOT_RUN
     except (DatabaseError, UnsupportedFileError, OSError) as error:
-        print(f"DataGuard couldn't run: {error}", file=sys.stderr)
+        print(f"DataGuard could not run: {error}", file=sys.stderr)
         return COULD_NOT_RUN
     except (KeyboardInterrupt, EOFError):
         print("\nStopped.", file=sys.stderr)
@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
 def validate(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     if problems := check_rules(config):
-        print(f"The rules in {args.config} can't run yet:", file=sys.stderr)
+        print(f"The rules in {args.config} cannot run yet:", file=sys.stderr)
         raise RulesError(problems)
     result = run_config(config, config_base_dir(args.config))
     print_result(result)

@@ -149,7 +149,7 @@ def audit_files(folder, names_json, rules_text=None):
     except UnsupportedFileError as error:
         return json.dumps({"error": str(error)})
     except Exception as error:  # the visitor's data, not the engine, is the likely cause
-        return json.dumps({"error": f"This file couldn't be checked ({type(error).__name__}: {error})."})
+        return json.dumps({"error": f"This file could not be checked ({type(error).__name__}: {error})."})
 
 def clear_uploads():
     shutil.rmtree("${UPLOADS}", ignore_errors=True)
@@ -205,7 +205,7 @@ function ensureExcel(py: Pyodide): Promise<void> {
   })().catch((err: unknown) => {
     excel = null;
     throw new FileProblem(
-      `Excel support couldn't be loaded (${err instanceof Error ? err.message.split("\n").at(-1) : String(err)}). ` +
+      `Excel support could not be loaded (${err instanceof Error ? err.message.split("\n").at(-1) : String(err)}). ` +
         "Check your connection, or save the sheet as CSV and try that.",
     );
   });
@@ -219,7 +219,7 @@ function ensureSqlite(py: Pyodide): Promise<void> {
   sqlite ??= py.loadPackage("sqlite3").catch((err: unknown) => {
     sqlite = null;
     throw new FileProblem(
-      `SQLite support couldn't be loaded (${err instanceof Error ? err.message.split("\n").at(-1) : String(err)}). ` +
+      `SQLite support could not be loaded (${err instanceof Error ? err.message.split("\n").at(-1) : String(err)}). ` +
         "Check your connection and try again.",
     );
   });

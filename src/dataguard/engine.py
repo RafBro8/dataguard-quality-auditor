@@ -388,7 +388,7 @@ def validate_fields(dataset: LoadedDataset, dataset_config: dict[str, Any]) -> l
                         row_number=row_number,
                         field=field,
                         actual_value=value,
-                        message=f"'{value}' doesn't look like an email address.",
+                        message=f"'{value}' does not look like an email address.",
                     )
                 )
 

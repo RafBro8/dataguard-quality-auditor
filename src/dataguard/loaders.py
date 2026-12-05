@@ -70,7 +70,7 @@ def read_table(path: Path, sheet: str | None = None, table: str | None = None) -
     if suffix in TEXT_SUFFIXES or not suffix:
         return read_delimited(path)
     raise UnsupportedFileError(
-        f"{path.name} isn't a file DataGuard can read. Use CSV, Excel (.xlsx), JSON or SQLite."
+        f"{path.name} is not a file DataGuard can read. Use CSV, Excel (.xlsx), JSON or SQLite."
     )
 
 
@@ -88,7 +88,7 @@ def read_json(path: Path, table: str | None = None) -> Table:
     tables = json_record_lists(data)
     if not tables:
         raise UnsupportedFileError(
-            f"{path.name} doesn't hold a list of records, so there are no rows to check. "
+            f"{path.name} does not hold a list of records, so there are no rows to check. "
             "DataGuard reads JSON shaped like [{...}, {...}], or an object holding such lists."
         )
     if table is None:
@@ -113,7 +113,7 @@ def load_json(path: Path) -> object:
         return json.loads(text)
     except json.JSONDecodeError as error:
         raise UnsupportedFileError(
-            f"{path.name} isn't valid JSON (line {error.lineno}: {error.msg})."
+            f"{path.name} is not valid JSON (line {error.lineno}: {error.msg})."
         ) from error
 
 
@@ -144,10 +144,10 @@ def read_json_lines(path: Path) -> Table:
             record = json.loads(line)
         except json.JSONDecodeError as error:
             raise UnsupportedFileError(
-                f"Line {number} of {path.name} isn't valid JSON ({error.msg})."
+                f"Line {number} of {path.name} is not valid JSON ({error.msg})."
             ) from error
         if not isinstance(record, dict):
-            raise UnsupportedFileError(f"Line {number} of {path.name} isn't a record ({{...}}).")
+            raise UnsupportedFileError(f"Line {number} of {path.name} is not a record ({{...}}).")
         records.append(record)
     if not records:
         raise UnsupportedFileError(f"{path.name} has no records in it.")
@@ -251,7 +251,7 @@ def open_sqlite(path: Path):  # noqa: ANN201 - a sqlite3.Connection, imported la
         db.execute("SELECT 1 FROM sqlite_master LIMIT 1")
     except sqlite3.DatabaseError as error:
         raise UnsupportedFileError(
-            f"{path.name} couldn't be opened as a SQLite database. It may be damaged, "
+            f"{path.name} could not be opened as a SQLite database. It may be damaged, "
             "or a different kind of database file."
         ) from error
     return closing(db)
@@ -349,7 +349,7 @@ def open_workbook(path: Path):  # noqa: ANN201 - openpyxl is optional, so no typ
         return load_workbook(path, read_only=True, data_only=True)
     except Exception as error:  # openpyxl raises several unrelated types
         raise UnsupportedFileError(
-            f"{path.name} couldn't be opened as an Excel workbook. "
+            f"{path.name} could not be opened as an Excel workbook. "
             "It may be damaged or password-protected."
         ) from error
 

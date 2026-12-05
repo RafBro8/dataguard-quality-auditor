@@ -52,7 +52,7 @@ describe("IssueList", () => {
     expect(screen.getByText("3 problems, worst first")).toBeInTheDocument();
   });
 
-  it("celebrates when there's nothing to fix", () => {
+  it("celebrates when there is nothing to fix", () => {
     render(<IssueList issues={[]} filters={NO_FILTERS} onFilters={() => {}} onSelect={() => {}} />);
     expect(screen.getByText("Nothing to fix")).toBeInTheDocument();
   });
@@ -92,7 +92,7 @@ describe("DataView", () => {
 });
 
 describe("UploadCard", () => {
-  it("passes good files on, and explains a file it can't take", async () => {
+  it("passes good files on, and explains a file it cannot take", async () => {
     const { UploadCard } = await import("../UploadCard");
     const onFiles = vi.fn();
     const user = userEvent.setup({ applyAccept: false });
@@ -168,7 +168,7 @@ describe("RuleEditor", () => {
 
   it("sends the columns as edited, and stays open to show problems", async () => {
     const { RuleEditor } = await import("../results/RuleEditor");
-    const onRun = vi.fn().mockResolvedValueOnce(["customers: the ID column 'x' isn't a column in this file."]);
+    const onRun = vi.fn().mockResolvedValueOnce(["customers: the ID column 'x' is not a column in this file."]);
     const user = userEvent.setup();
     render(<RuleEditor rules={RULES} rulesYaml="datasets: {}" datasets={DATASETS} onRun={onRun} onCancel={() => {}} />);
 
@@ -186,7 +186,7 @@ describe("RuleEditor", () => {
         },
       },
     });
-    expect(await screen.findByRole("alert")).toHaveTextContent("isn't a column in this file");
+    expect(await screen.findByRole("alert")).toHaveTextContent("is not a column in this file");
   });
 
   it("runs the rules file as written in the YAML view", async () => {

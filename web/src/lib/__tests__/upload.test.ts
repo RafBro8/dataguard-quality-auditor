@@ -16,7 +16,7 @@ describe("vetFiles", () => {
     expect(!vetted.ok && vetted.message).toMatch(/save it as \.xlsx/);
   });
 
-  it("turns away things that aren't tables, empty files and too much data", () => {
+  it("turns away things that are not tables, empty files and too much data", () => {
     expect(vetFiles([file("photo.jpg")]).ok).toBe(false);
     expect(vetFiles([file("empty.csv", 0)]).ok).toBe(false);
     expect(vetFiles([]).ok).toBe(false);
@@ -53,7 +53,7 @@ describe("describeChecks", () => {
       "No row is an exact copy of another.",
       "Every customer_id is filled in and appears only once.",
       "email looks like an email address, where filled in.",
-      "joined is filled in, and is a date written as MM/DD/YYYY and isn't in the future.",
+      "joined is filled in, and is a date written as MM/DD/YYYY and is not in the future.",
       "total is a number, and not negative, where filled in.",
       "status is spelled the same way each time, where filled in.",
       "No value has stray spaces before or after it.",

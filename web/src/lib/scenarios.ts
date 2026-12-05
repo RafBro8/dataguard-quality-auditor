@@ -14,7 +14,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "messy",
     title: "Messy store data",
-    blurb: "An online store's export with the kinds of mistakes real data has: duplicates, typos, impossible dates and orders that don't add up.",
+    blurb: "An online store's export with the kinds of mistakes real data has: duplicates, typos, impossible dates and orders that do not add up.",
     rules: "rules/ecommerce.yml",
     tone: "warn",
     rows: 20,
@@ -22,7 +22,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "clean",
     title: "Clean store data",
-    blurb: "The same store after a tidy-up. Every file passes every check, so it's safe to import.",
+    blurb: "The same store after a tidy-up. Every file passes every check, so it is safe to import.",
     rules: "rules/ecommerce-clean.yml",
     tone: "good",
     rows: 14,

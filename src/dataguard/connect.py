@@ -95,7 +95,7 @@ def run_connect(
     if not target.startswith(ENV_PREFIX) and urlsplit(target).password:
         say(
             "Note: a password typed into a command can end up in your shell history. "
-            "Next time leave it out of the URL and you'll be asked for it instead."
+            "Next time leave it out of the URL and you will be asked for it instead."
         )
 
     name = connection_name(target)
@@ -191,7 +191,7 @@ def required_answer(console: Console, question: str) -> str:
     for _ in range(3):
         if answer := console.ask(question).strip():
             return answer
-    raise DatabaseError(f"No answer to '{question.strip()}', so there's nothing to connect to.")
+    raise DatabaseError(f"No answer to '{question.strip()}', so there is nothing to connect to.")
 
 
 def choose_tables(found: list[str], wanted: str | None, console: Console) -> list[str]:

@@ -23,7 +23,7 @@ export function vetFiles(files: File[]): Vetted {
   const rulesFiles = files.filter((f) => RULES_FILE.test(f.name));
   if (rulesFiles.length > 1) return { ok: false, message: "Drop in one rules file at a time, with the data it checks." };
   if (rulesFiles.length === files.length) {
-    return { ok: false, message: "That's a rules file. Drop it in together with the data files it checks." };
+    return { ok: false, message: "That is a rules file. Drop it in together with the data files it checks." };
   }
 
   for (const file of files) {
@@ -35,14 +35,14 @@ export function vetFiles(files: File[]): Vetted {
       };
     }
     if (!READABLE.test(file.name)) {
-      return { ok: false, message: `${file.name} isn't a CSV, Excel, JSON or SQLite file, so it can't be checked.` };
+      return { ok: false, message: `${file.name} is not a CSV, Excel, JSON or SQLite file, so it cannot be checked.` };
     }
     if (file.size === 0) return { ok: false, message: `${file.name} is empty.` };
   }
 
   const total = files.reduce((sum, f) => sum + f.size, 0);
   if (total > MAX_TOTAL_BYTES) {
-    return { ok: false, message: "That's more than 20 MB of data. Try a smaller export, or check the files one at a time." };
+    return { ok: false, message: "That is more than 20 MB of data. Try a smaller export, or check the files one at a time." };
   }
   return { ok: true, files };
 }

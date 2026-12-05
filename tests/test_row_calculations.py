@@ -88,7 +88,7 @@ def test_a_calculation_must_name_real_columns_and_an_operator() -> None:
     columns = {"orders": ["quantity", "unit_price", "line_total"]}
     bad_column = orders_rules({**TOTALS, "name": "t", "calculation": "qty * unit_price"})
     assert check_rules(bad_column, columns) == [
-        "orders: row rule 't' uses 'qty' isn't a column in this file."
+        "orders: row rule 't' uses 'qty' is not a column in this file."
     ]
     no_operator = orders_rules({**TOTALS, "calculation": "quantity"})
     assert "a calculation is two columns" in check_rules(no_operator)[0]

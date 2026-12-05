@@ -23,15 +23,15 @@ const CHECKS: { icon: ComponentType<{ className?: string }>; title: string; text
   { icon: Copy, title: "Duplicates", text: "The same customer, product or order listed twice.", tone: "bg-violet-50 text-violet-600 ring-violet-100" },
   { icon: Ban, title: "Missing values", text: "Blank emails, prices or IDs where something must be filled in.", tone: "bg-rose-50 text-rose-600 ring-rose-100" },
   { icon: ListChecks, title: "Unexpected values", text: "Typos and old labels, like DONE where only PAID or SHIPPED belong.", tone: "bg-amber-50 text-amber-600 ring-amber-100" },
-  { icon: Hash, title: "Numbers that aren't", text: "Negative prices, text in a quantity column, currency signs.", tone: "bg-sky-50 text-sky-600 ring-sky-100" },
+  { icon: Hash, title: "Numbers that are not", text: "Negative prices, text in a quantity column, currency signs.", tone: "bg-sky-50 text-sky-600 ring-sky-100" },
   { icon: CalendarX, title: "Impossible dates", text: "Unreadable dates, and sign-ups or orders dated in the future.", tone: "bg-orange-50 text-orange-600 ring-orange-100" },
   { icon: Columns3, title: "Missing columns", text: "An export that left out a column you need.", tone: "bg-indigo-50 text-indigo-600 ring-indigo-100" },
-  { icon: Link2, title: "Broken links between files", text: "An order for a customer who doesn't exist, a payment for no order.", tone: "bg-teal-50 text-teal-600 ring-teal-100" },
-  { icon: Calculator, title: "Totals that don't add up", text: "Order totals that don't match their items, paid orders with no payment.", tone: "bg-emerald-50 text-emerald-600 ring-emerald-100" },
+  { icon: Link2, title: "Broken links between files", text: "An order for a customer who does not exist, a payment for no order.", tone: "bg-teal-50 text-teal-600 ring-teal-100" },
+  { icon: Calculator, title: "Totals that do not add up", text: "Order totals that do not match their items, paid orders with no payment.", tone: "bg-emerald-50 text-emerald-600 ring-emerald-100" },
 ];
 
 const STEPS = [
-  { title: "Bring your files", text: "CSV exports from a store, CRM, booking system or spreadsheet. Several files at once is fine: that's how broken links get caught." },
+  { title: "Bring your files", text: "CSV exports from a store, CRM, booking system or spreadsheet. Several files at once is fine: that is how broken links get caught." },
   { title: "Say what good looks like", text: "Which columns must be there, what counts as a valid value, how the files connect. Plain rules, written once." },
   { title: "Get a clear answer", text: "A score, every problem in plain English with the exact row and cell, and a report you can share." },
 ];

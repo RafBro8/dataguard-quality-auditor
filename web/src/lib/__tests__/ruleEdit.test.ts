@@ -31,7 +31,7 @@ describe("tidying rules before they run", () => {
     expect(parseAllowed(" Active, Inactive , ,Pending")).toEqual(["Active", "Inactive", "Pending"]);
   });
 
-  it("passes the rules the form doesn't edit through untouched", () => {
+  it("passes the rules the form does not edit through untouched", () => {
     const relationships = [{ field: "customer_id", references: { dataset: "customers", field: "id" } }];
     const tidy = tidyRules({
       datasets: { orders: { source: "orders.csv", primary_key: "", unique_rows: false, relationships, fields: { notes: { trim: false } } } },
