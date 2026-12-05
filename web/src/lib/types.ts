@@ -62,8 +62,29 @@ export interface DatasetRules {
   fields?: Record<string, FieldRules>;
   /** Kept as written; the form editor doesn't touch these. */
   required_columns?: string[];
-  relationships?: unknown[];
-  row_rules?: unknown[];
+  relationships?: Relationship[];
+  row_rules?: RowRule[];
+}
+
+/** Every value in field must be one of the values in another dataset's column. */
+export interface Relationship {
+  field: string;
+  references: { dataset: string; field: string };
+  severity?: Severity;
+}
+
+/**
+ * A check on each row: field must equal a fixed value, or a calculation of
+ * two other columns ("quantity * unit_price"), optionally only on rows that
+ * match when.
+ */
+export interface RowRule {
+  name: string;
+  field: string;
+  must_equal?: string | number;
+  calculation?: string;
+  when?: { field: string; equals?: string | number; in?: (string | number)[] };
+  severity?: Severity;
 }
 
 /** A rules config: what the engine checked. */

@@ -1,3 +1,4 @@
+import { OPERATORS, parseCalculation } from "./ruleEdit";
 import type { DatasetRules } from "./types";
 
 /** "%m/%d/%Y" -> "MM/DD/YYYY", as the engine's messages say it. */
@@ -40,20 +41,22 @@ export function describeChecks(rules: DatasetRules): string[] {
     else if (parts.length) lines.push(`${name} ${joinAnd(parts)}, where filled in.`);
   }
 
-  for (const r of (rules.relationships ?? []) as Relationship[]) {
+  for (const r of rules.relationships ?? []) {
     lines.push(`Every ${r.field} points to a real row in ${r.references.dataset} (by ${r.references.field}).`);
   }
-  for (const r of (rules.row_rules ?? []) as { name: string }[]) {
-    lines.push(`Business rule: ${r.name.replace(/[_-]+/g, " ")}.`);
+  for (const r of rules.row_rules ?? []) {
+    const calc = typeof r.calculation === "string" ? parseCalculation(r.calculation) : null;
+    if (calc) {
+      const symbol = OPERATORS.find((o) => o.value === calc.op)?.label ?? calc.op;
+      const when = r.when?.equals !== undefined ? `, on rows where ${r.when.field} is ${r.when.equals}` : "";
+      lines.push(`${r.field} equals ${calc.left} ${symbol} ${calc.right}, to the cent${when}.`);
+    } else {
+      lines.push(`Business rule: ${r.name.replace(/[_-]+/g, " ")}.`);
+    }
   }
 
   if (fields.some(([, f]) => f.trim)) lines.push("No value has stray spaces before or after it.");
   return lines;
-}
-
-interface Relationship {
-  field: string;
-  references: { dataset: string; field: string };
 }
 
 function joinAnd(parts: string[]): string {

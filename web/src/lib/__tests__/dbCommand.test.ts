@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { againCommand, connectCommand, databaseUrl, formProblems, isComplete, packageSpec, type DbForm } from "../dbCommand";
+import { againCommand, connectCommand, databaseUrl, formProblems, installCommand, isComplete, packageSpec, type DbForm } from "../dbCommand";
 
 const form = (patch: Partial<DbForm> = {}): DbForm => ({
   kind: "postgresql",
@@ -28,6 +28,12 @@ describe("the database command", () => {
       `uvx --from "${packageSpec("postgresql")}" python -m dataguard connect "postgresql://reader@db.example.com/shop" --tables customers,orders`,
     );
     expect(packageSpec("mysql")).toBe("dataguard-quality-auditor[mysql]");
+  });
+
+  it("on Windows, runs through python.org's py, installed once with pip", () => {
+    expect(installCommand("postgresql")).toBe('py -m pip install --user "dataguard-quality-auditor[postgres]"');
+    expect(connectCommand(form(), "windows")).toBe('py -m dataguard connect "postgresql://reader@db.example.com/shop"');
+    expect(againCommand(form(), "windows")).toBe("py -m dataguard validate --config shop-rules.yml");
   });
 
   it("names the rules file the way dataguard connect will", () => {

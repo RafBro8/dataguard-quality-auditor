@@ -15,7 +15,7 @@ from typing import Any
 import yaml
 
 from dataguard.databases import connection_problems, query_problem
-from dataguard.engine import DATE_FORMAT_LABELS
+from dataguard.engine import DATE_FORMAT_LABELS, parse_calculation
 
 FIELD_KEYS = {
     "required",
@@ -165,12 +165,41 @@ def check_dataset(
                     f"which isn't a column in {target}."
                 )
 
+    # Columns this dataset is known to have: the file's own, or, when the
+    # file isn't open (the command line checks rules before reading data),
+    # the ones the rules themselves name.
+    named = set(known or []) | set(fields) | set(dataset.get("required_columns") or [])
+    if dataset.get("primary_key"):
+        named.add(dataset["primary_key"])
+
     for rule in dataset.get("row_rules") or []:
         rule = rule or {}
-        if not rule.get("name") or "field" not in rule or "must_equal" not in rule:
-            problems.append(f"{name}: each row rule needs a name, a field and must_equal.")
+        checks = {"must_equal", "calculation"} & set(rule)
+        if not rule.get("name") or "field" not in rule or len(checks) != 1:
+            problems.append(
+                f"{name}: each row rule needs a name, a field, "
+                "and either must_equal or calculation."
+            )
+        elif "calculation" in rule:
+            column_exists(rule["field"], f"row rule '{rule['name']}' uses")
+            parsed = parse_calculation(rule["calculation"])
+            if parsed is None:
+                problems.append(
+                    f"{name}: row rule '{rule['name']}': a calculation is two columns "
+                    "with + - * or / between them, such as quantity * unit_price."
+                )
+            else:
+                column_exists(parsed[0], f"row rule '{rule['name']}' uses")
+                column_exists(parsed[2], f"row rule '{rule['name']}' uses")
         else:
             column_exists(rule["field"], f"row rule '{rule['name']}' uses")
+            parsed = parse_calculation(rule["must_equal"])
+            if parsed and parsed[0] in named and parsed[2] in named:
+                problems.append(
+                    f"{name}: row rule '{rule['name']}' would compare {rule['field']} "
+                    f"with the words '{rule['must_equal']}'. To check the sum, write "
+                    f"calculation: {rule['must_equal']} instead of must_equal."
+                )
         when = rule.get("when") or {}
         if when and ("field" not in when or not ({"equals", "in"} & set(when))):
             problems.append(f"{name}: a row rule's 'when' needs a field and equals or in.")

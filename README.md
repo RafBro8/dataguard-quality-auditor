@@ -177,7 +177,17 @@ reconciliation_rules:
 | `trim: true` | No spaces before or after the value |
 
 Datasets can also carry `required_columns`, `relationships` to other datasets, and `row_rules`
-(a field must equal a value when another field matches); see `rules/ecommerce.yml`. Every file is
+(a field must equal a value when another field matches); see `rules/ecommerce.yml`. A row rule can
+also check a calculation on every row, with `+`, `-`, `*` or `/` between two columns:
+
+```yaml
+    row_rules:
+      - name: total_is_quantity_times_price
+        field: line_total
+        calculation: quantity * unit_price   # equal to the cent
+```
+
+Every file is
 also checked for rows that don't match its header and columns with no name or a repeated name,
 whatever the rules say.
 
@@ -204,6 +214,16 @@ uvx --from "dataguard-quality-auditor[postgres]" python -m dataguard connect "po
 
 `python -m dataguard` is the same as `dataguard`, for computers whose security policy only lets
 approved programs run.
+
+On Windows 11 with Smart App Control switched on, uv's own Python is blocked, because its builds
+aren't signed. Use Python from [python.org](https://www.python.org/downloads/) (or
+`winget install -e --id Python.Python.3.12`) instead, which is signed, and the `py` launcher it
+comes with:
+
+```powershell
+py -m pip install --user "dataguard-quality-auditor[postgres]"
+py -m dataguard connect "postgresql://reader@db.example.com/shop"
+```
 
 ```text
 DataGuard: checking the PostgreSQL database "shop" on db.example.com as reader

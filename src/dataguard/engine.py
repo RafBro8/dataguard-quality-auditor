@@ -337,7 +337,7 @@ def validate_fields(dataset: LoadedDataset, dataset_config: dict[str, Any]) -> l
                         row_number=row_number,
                         field=field,
                         actual_value=raw,
-                        message=f"Value '{value}' has spaces before or after it.",
+                        message=f"Value '{raw}' has {space_where(raw)}.",
                         severity="LOW",
                     )
                 )
@@ -587,6 +587,12 @@ def validate_row_rules(dataset: LoadedDataset, dataset_config: dict[str, Any]) -
             field = rule["field"]
             actual = row.get(field, "").strip()
 
+            if "calculation" in rule:
+                issue = check_calculation(dataset.name, rule, row, row_number)
+                if issue:
+                    issues.append(issue)
+                continue
+
             if (
                 "must_equal" in rule
                 and decimal_or_text(actual) != decimal_or_text(rule["must_equal"])
@@ -701,6 +707,84 @@ def validate_required_match(
             )
 
     return issues
+
+
+#: Two columns and an operator, as a row rule's calculation writes it:
+#: "quantity * unit_price", "subtotal + tax", "Unit Price * Qty". Spaces
+#: around the operator let column names hold spaces or hyphens; without
+#: spaces both names must be plain words.
+_SPACED_CALCULATION = re.compile(r"^\s*(.+?)\s+([-+*/])\s+(.+?)\s*$")
+_COMPACT_CALCULATION = re.compile(r"^\s*(\w+)\s*([-+*/])\s*(\w+)\s*$")
+_OPERATOR_SYMBOL = {"+": "+", "-": "−", "*": "×", "/": "÷"}
+
+
+def parse_calculation(text: object) -> tuple[str, str, str] | None:
+    """("quantity", "*", "unit_price") for "quantity * unit_price", else None."""
+    if not isinstance(text, str):
+        return None
+    match = _SPACED_CALCULATION.match(text) or _COMPACT_CALCULATION.match(text)
+    return (match.group(1), match.group(2), match.group(3)) if match else None
+
+
+def check_calculation(
+    dataset_name: str, rule: dict[str, Any], row: dict[str, str], row_number: int
+) -> DataIssue | None:
+    """One row against a calculation rule: the field must equal left op right.
+
+    Rows where any of the three values isn't a number are skipped: the
+    column's own number check reports those, and a second message about the
+    same cell would only be noise. Equal means equal to the cent, so
+    0.1 + 0.2 and a total typed as 0.30 agree.
+    """
+    parsed = parse_calculation(rule["calculation"])
+    if parsed is None:
+        return None
+    left_name, operator, right_name = parsed
+    field = rule["field"]
+    raw = row.get(field, "").strip()
+    actual = parse_decimal(raw)
+    left = parse_decimal(row.get(left_name, "").strip())
+    right = parse_decimal(row.get(right_name, "").strip())
+    values = (actual, left, right)
+    if any(v is None or not v.is_finite() for v in values):
+        return None
+    if operator == "/" and right == 0:
+        return None
+
+    expected = {
+        "+": left + right,
+        "-": left - right,
+        "*": left * right,
+        "/": left / right,
+    }[operator]
+    if abs(actual - expected) < Decimal("0.005"):
+        return None
+
+    # Shown to the cent, or to as many places as the cell itself uses.
+    places = max(2, -int(actual.as_tuple().exponent))
+    shown = expected.quantize(Decimal(1).scaleb(-places))
+    symbol = _OPERATOR_SYMBOL[operator]
+    return DataIssue(
+        dataset=dataset_name,
+        rule=rule["name"],
+        row_number=row_number,
+        field=field,
+        actual_value=raw,
+        message=(
+            f"{field} is {raw}, but {left_name} {symbol} {right_name} "
+            f"is {shown}."
+        ),
+        severity=rule.get("severity", "HIGH"),
+    )
+
+
+def space_where(raw: str) -> str:
+    """Where the stray spaces are, so the message shows what it complains about."""
+    before = raw != raw.lstrip()
+    after = raw != raw.rstrip()
+    if before and after:
+        return "spaces before and after it"
+    return "a space before it" if before else "a space after it"
 
 
 def calculate_grouped_expression_sum(

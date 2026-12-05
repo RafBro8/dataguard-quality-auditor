@@ -1,4 +1,4 @@
-import type { DatasetRules, FieldRules, RulesConfig } from "./types";
+import type { DatasetRules, FieldRules, Relationship, RowRule, RulesConfig } from "./types";
 
 /** What a column holds, as the form offers it. "text" means no type check. */
 export type Kind = "text" | "decimal" | "date" | "email";
@@ -57,6 +57,91 @@ export function tidyField(f: FieldRules): FieldRules | null {
   return Object.keys(out).length ? out : null;
 }
 
+// ---------------------------------------------------------------------------
+// Links: "every customer_id in orders must exist in customers".
+
+/** Where a column must find its value, as a key from linkKey, or "" for nowhere. */
+export function linkOf(rules: DatasetRules, column: string): string {
+  const r = rules.relationships?.find((x) => x.field === column);
+  return r ? linkKey(r.references.dataset, r.references.field) : "";
+}
+
+export const linkKey = (dataset: string, column: string) => JSON.stringify([dataset, column]);
+
+/**
+ * The relationships after choosing where a column must exist. Choosing
+ * nowhere removes the column's link; a column's other settings, and every
+ * other column's links, stay as they were.
+ */
+export function withLink(rules: DatasetRules, column: string, key: string): Relationship[] {
+  const others = (rules.relationships ?? []).filter((r) => r.field !== column);
+  if (!key) return others;
+  const [dataset, field] = JSON.parse(key) as [string, string];
+  const old = rules.relationships?.find((r) => r.field === column);
+  return [...others, { ...old, field: column, references: { dataset, field } }];
+}
+
+// ---------------------------------------------------------------------------
+// Calculations: "line_total must equal quantity × unit_price".
+
+export type Operator = "*" | "+" | "-" | "/";
+
+export const OPERATORS: { value: Operator; label: string; words: string }[] = [
+  { value: "*", label: "×", words: "times" },
+  { value: "+", label: "+", words: "plus" },
+  { value: "-", label: "−", words: "minus" },
+  { value: "/", label: "÷", words: "divided by" },
+];
+
+export interface Calculation {
+  field: string;
+  left: string;
+  op: Operator;
+  right: string;
+}
+
+/** The same reading as parse_calculation in the engine. */
+export function parseCalculation(text: string): { left: string; op: Operator; right: string } | null {
+  const m = /^\s*(.+?)\s+([-+*/])\s+(.+?)\s*$/.exec(text) ?? /^\s*(\w+)\s*([-+*/])\s*(\w+)\s*$/.exec(text);
+  return m ? { left: m[1], op: m[2] as Operator, right: m[3] } : null;
+}
+
+/** A row rule the form can show: a calculation that applies to every row. */
+export function calculationOf(rule: RowRule): Calculation | null {
+  if (typeof rule.calculation !== "string" || rule.when) return null;
+  const parsed = parseCalculation(rule.calculation);
+  return parsed && { field: rule.field, ...parsed };
+}
+
+/** "line_total_equals_quantity_times_unit_price": what the problem list calls it. */
+export function calculationName({ field, left, op, right }: Calculation): string {
+  const words = OPERATORS.find((o) => o.value === op)?.words ?? op;
+  return `${field} equals ${left} ${words} ${right}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
+
+/** A calculation as a row rule, keeping a name someone chose by hand. */
+export function calculationRule(c: Calculation, old?: RowRule): RowRule {
+  const oldCalc = old && calculationOf(old);
+  const named = old && oldCalc && old.name !== calculationName(oldCalc);
+  return { ...old, name: named ? old.name : calculationName(c), field: c.field, calculation: `${c.left} ${c.op} ${c.right}` };
+}
+
+/**
+ * A first guess for a new calculation, so every box starts filled in:
+ * a column that sounds like a total, worked out from two other numbers.
+ */
+export function guessCalculation(rules: DatasetRules, columns: string[]): Calculation {
+  const numbers = columns.filter((c) => rules.fields?.[c]?.type === "decimal");
+  const field = [...columns].reverse().find((c) => /total|amount|sum/i.test(c)) ?? numbers.at(-1) ?? columns.at(-1) ?? "";
+  // Number columns first, then any other, never the same column twice
+  // while there are others to pick from.
+  const rest = [...new Set([...numbers, ...columns])].filter((c) => c !== field);
+  return { field, left: rest[0] ?? field, op: "*", right: rest[1] ?? rest[0] ?? field };
+}
+
 /**
  * The rules as the engine should receive them: switched-off settings and
  * empty columns dropped, everything the form doesn't edit (relationships,
@@ -74,6 +159,8 @@ export function tidyRules(rules: RulesConfig): RulesConfig {
     if (!next.primary_key) delete next.primary_key;
     if (!next.unique_rows) delete next.unique_rows;
     if (!Object.keys(fields).length) delete next.fields;
+    if (!next.relationships?.length) delete next.relationships;
+    if (!next.row_rules?.length) delete next.row_rules;
     datasets[name] = next;
   }
   return { ...rules, datasets };

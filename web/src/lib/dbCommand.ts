@@ -27,13 +27,28 @@ export const DB_KINDS: Record<DbKind, { label: string; port: number; extra: stri
   mysql: { label: "MySQL, MariaDB", port: 3306, extra: "mysql", sslQuery: "ssl-mode=REQUIRED" },
 };
 
-/** What uvx fetches from PyPI: DataGuard with the right database driver. */
+/** What is fetched from PyPI: DataGuard with the right database driver. */
 export const packageSpec = (kind: DbKind) => `dataguard-quality-auditor[${DB_KINDS[kind].extra}]`;
 
-export const INSTALL_UV: Record<Os, string> = {
-  windows: 'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"',
-  unix: "curl -LsSf https://astral.sh/uv/install.sh | sh",
-};
+/** Mac and Linux: uv fetches Python and DataGuard in one go. */
+export const INSTALL_UV = "curl -LsSf https://astral.sh/uv/install.sh | sh";
+
+/**
+ * Windows: Python from python.org, through winget. Not uv, because uv's own
+ * Python builds aren't signed, and Windows 11's Smart App Control blocks
+ * unsigned programs outright; python.org's are signed, so they run.
+ */
+export const INSTALL_PYTHON = "winget install -e --id Python.Python.3.12";
+
+/** Windows: DataGuard itself, once, into the user's own Python folder. */
+export const installCommand = (kind: DbKind) => `py -m pip install --user "${packageSpec(kind)}"`;
+
+/** How DataGuard is started: through uvx on Mac and Linux, py on Windows. */
+const run = (kind: DbKind, os: Os) =>
+  // python -m rather than the dataguard program: some company laptops only
+  // let approved programs run, and python is approved where a freshly
+  // installed dataguard.exe isn't.
+  os === "windows" ? "py -m dataguard" : `uvx --from "${packageSpec(kind)}" python -m dataguard`;
 
 // What each box may hold. Anything else could break the command's quoting,
 // so it's flagged rather than silently changed.
@@ -84,25 +99,16 @@ export function databaseUrl(form: DbForm): string {
   return `${form.kind}://${user}@${form.host.trim() || "host"}${port}/${database}${query}`;
 }
 
-/** The one line to paste: fetch DataGuard if needed, then connect. */
-export function connectCommand(form: DbForm): string {
+/** The one line to paste that connects and checks. */
+export function connectCommand(form: DbForm, os: Os = "unix"): string {
   const tables = tableList(form.tables);
-  const parts = [
-    "uvx",
-    "--from",
-    `"${packageSpec(form.kind)}"`,
-    // python -m rather than the dataguard program: some company laptops
-    // only let approved programs run, and python is approved where the
-    // freshly installed dataguard.exe isn't.
-    "python -m dataguard connect",
-    `"${databaseUrl(form)}"`,
-  ];
+  const parts = [run(form.kind, os), "connect", `"${databaseUrl(form)}"`];
   if (tables.length) parts.push("--tables", tables.join(","));
   return parts.join(" ");
 }
 
 /** The same check again later, from the rules file the first run saved. */
-export function againCommand(form: DbForm): string {
+export function againCommand(form: DbForm, os: Os = "unix"): string {
   const name = (form.database.trim() || "database").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "database";
-  return `uvx --from "${packageSpec(form.kind)}" python -m dataguard validate --config ${name}-rules.yml`;
+  return `${run(form.kind, os)} validate --config ${name}-rules.yml`;
 }

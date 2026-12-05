@@ -104,4 +104,24 @@ db.executescript(
 )
 db.commit()
 db.close()
+
+# A bakery workbook with nothing linking its sheets and no totals checked:
+# what the rule editor adds. Order O3 is for a customer who doesn't exist,
+# and O2's total isn't quantity times price (2 x 5.50 is 11.00).
+bakery = Workbook()
+customers = bakery.active
+customers.title = "Customers"
+customers.append(["customer_id", "name"])
+for row in [("C1", "Ana"), ("C2", "Ben"), ("C3", "Chloe")]:
+    customers.append(row)
+bakery_orders = bakery.create_sheet("Orders")
+bakery_orders.append(["order_id", "customer_id", "quantity", "unit_price", "line_total"])
+for row in [
+    ("O1", "C1", 2, 8.50, 17.00),
+    ("O2", "C2", 2, 5.50, 12.00),
+    ("O3", "C9", 1, 7.00, 7.00),
+    ("O4", "C3", 3, 3.75, 11.25),
+]:
+    bakery_orders.append(row)
+bakery.save(out / "bakery.xlsx")
 print("written to", out)

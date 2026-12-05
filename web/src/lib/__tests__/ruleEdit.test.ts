@@ -1,5 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { parseAllowed, tidyField, tidyRules, withKind } from "../ruleEdit";
+import {
+  calculationOf,
+  calculationRule,
+  guessCalculation,
+  linkKey,
+  linkOf,
+  parseAllowed,
+  parseCalculation,
+  tidyField,
+  tidyRules,
+  withKind,
+  withLink,
+} from "../ruleEdit";
+import { describeChecks } from "../checks";
 import { filesTitle, vetFiles } from "../upload";
 
 describe("withKind", () => {
@@ -40,5 +53,90 @@ describe("rules files in the drop zone", () => {
   it("asks for the data when only rules arrive, and for one rules file at a time", () => {
     expect(vetFiles([file("rules.yml")])).toEqual({ ok: false, message: expect.stringMatching(/together with the data files/) });
     expect(vetFiles([file("a.csv"), file("a.yml"), file("b.yaml")]).ok).toBe(false);
+  });
+});
+
+describe("links between files", () => {
+  const orders = {
+    source: "orders.csv",
+    relationships: [{ field: "sku", references: { dataset: "products", field: "sku" }, severity: "MEDIUM" as const }],
+  };
+
+  it("reads, changes and removes one column's link, leaving the others", () => {
+    expect(linkOf(orders, "sku")).toBe(linkKey("products", "sku"));
+    expect(linkOf(orders, "customer_id")).toBe("");
+    const both = withLink(orders, "customer_id", linkKey("customers", "id"));
+    expect(both).toEqual([...orders.relationships, { field: "customer_id", references: { dataset: "customers", field: "id" } }]);
+    expect(withLink({ ...orders, relationships: both }, "sku", "")).toEqual([both[1]]);
+    // A changed link keeps the severity someone set in the rules file.
+    expect(withLink(orders, "sku", linkKey("catalog", "code"))).toEqual([
+      { field: "sku", references: { dataset: "catalog", field: "code" }, severity: "MEDIUM" },
+    ]);
+  });
+});
+
+describe("calculations", () => {
+  it("reads them the way the engine does", () => {
+    expect(parseCalculation("quantity * unit_price")).toEqual({ left: "quantity", op: "*", right: "unit_price" });
+    expect(parseCalculation("Unit Cost - Discount")).toEqual({ left: "Unit Cost", op: "-", right: "Discount" });
+    expect(parseCalculation("subtotal+tax")).toEqual({ left: "subtotal", op: "+", right: "tax" });
+    expect(parseCalculation("quantity")).toBeNull();
+  });
+
+  it("shows only the ones that apply to every row", () => {
+    expect(calculationOf({ name: "t", field: "total", calculation: "a * b" })).toEqual({ field: "total", left: "a", op: "*", right: "b" });
+    expect(calculationOf({ name: "t", field: "total", calculation: "a * b", when: { field: "status", equals: "Paid" } })).toBeNull();
+    expect(calculationOf({ name: "t", field: "status", must_equal: "Paid" })).toBeNull();
+  });
+
+  it("names a new one after what it checks, and keeps a name chosen by hand", () => {
+    const calc = { field: "line_total", left: "quantity", op: "*" as const, right: "unit_price" };
+    expect(calculationRule(calc)).toEqual({
+      name: "line_total_equals_quantity_times_unit_price",
+      field: "line_total",
+      calculation: "quantity * unit_price",
+    });
+    const auto = calculationRule(calc);
+    expect(calculationRule({ ...calc, op: "+" }, auto).name).toBe("line_total_equals_quantity_plus_unit_price");
+    const mine = { ...auto, name: "totals_add_up" };
+    expect(calculationRule({ ...calc, op: "+" }, mine).name).toBe("totals_add_up");
+  });
+
+  it("starts a new one from a guess, so no box is empty", () => {
+    const rules = { source: "o.csv", fields: { quantity: { type: "decimal" as const }, unit_price: { type: "decimal" as const } } };
+    expect(guessCalculation(rules, ["order_id", "quantity", "unit_price", "line_total"])).toEqual({
+      field: "line_total",
+      left: "quantity",
+      op: "*",
+      right: "unit_price",
+    });
+  });
+
+  it("drops emptied lists before the rules run", () => {
+    expect(tidyRules({ datasets: { o: { source: "o.csv", relationships: [], row_rules: [] } } })).toEqual({ datasets: { o: { source: "o.csv" } } });
+  });
+});
+
+describe("describing calculations", () => {
+  it("says what adds up, in words", () => {
+    const lines = describeChecks({
+      source: "o.csv",
+      row_rules: [
+        { name: "t", field: "line_total", calculation: "quantity * unit_price" },
+        { name: "paid", field: "line_total", calculation: "a + b", when: { field: "status", equals: "Paid" } },
+        { name: "paid_orders_are_captured", field: "payment", must_equal: "captured" },
+      ],
+    });
+    expect(lines).toContain("line_total equals quantity × unit_price, to the cent.");
+    expect(lines).toContain("line_total equals a + b, to the cent, on rows where status is Paid.");
+    expect(lines).toContain("Business rule: paid orders are captured.");
+  });
+});
+
+describe("a calculation guess with no total column", () => {
+  it("still picks three different columns", () => {
+    const rules = { source: "i.csv", fields: { quantity: { type: "decimal" as const }, unit_price: { type: "decimal" as const } } };
+    const guess = guessCalculation(rules, ["order_id", "sku", "quantity", "unit_price"]);
+    expect(new Set([guess.field, guess.left, guess.right]).size).toBe(3);
   });
 });

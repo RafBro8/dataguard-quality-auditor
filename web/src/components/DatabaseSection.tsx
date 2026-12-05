@@ -2,10 +2,12 @@ import { useId, useState, type ReactNode } from "react";
 import { Check, Copy, Database, FileCheck2, KeyRound, ShieldCheck } from "lucide-react";
 import {
   DB_KINDS,
+  INSTALL_PYTHON,
   INSTALL_UV,
   againCommand,
   connectCommand,
   formProblems,
+  installCommand,
   isComplete,
   type DbForm,
   type DbKind,
@@ -19,7 +21,7 @@ const PROMISES: { icon: typeof KeyRound; title: string; text: string }[] = [
   {
     icon: KeyRound,
     title: "No password on this page",
-    text: "The command asks for it on your computer, hidden as you type. It's never saved, not even in the checks it writes.",
+    text: "The command asks for it on your computer, hidden as you type. It is never saved, not even in the checks it writes.",
   },
   {
     icon: ShieldCheck,
@@ -187,30 +189,46 @@ export function DatabaseSection() {
             </div>
 
             <ol className="mt-4 space-y-5">
-              <Step n={1} title="Once: install uv">
-                <p className="text-xs text-slate-500">
-                  uv fetches Python and DataGuard for you. Skip this if you have it.
-                  {os === "windows"
-                    ? " Paste it into PowerShell or Command Prompt, then open a new window so it is found."
-                    : " Paste it into Terminal, then open a new window so it is found."}
-                </p>
-                <CommandBox command={INSTALL_UV[os]} shell={os === "windows" ? "PowerShell or Command Prompt" : "Terminal"} label="Copy the uv install command" />
-              </Step>
-              <Step n={2} title="Check the database">
+              {os === "windows" ? (
+                <>
+                  <Step n={1} title="Once: install Python">
+                    <p className="text-xs text-slate-500">
+                      Skip this if you have Python from python.org. Otherwise paste this into PowerShell, or{" "}
+                      <a href="https://www.python.org/downloads/" target="_blank" rel="noreferrer" className="font-semibold text-teal-700 underline">
+                        download it from python.org
+                      </a>{" "}
+                      and keep the installer&rsquo;s usual options. Then open a new PowerShell window, so Python is found.
+                    </p>
+                    <CommandBox command={INSTALL_PYTHON} shell="PowerShell" label="Copy the Python install command" />
+                  </Step>
+                  <Step n={2} title="Once: install DataGuard">
+                    <p className="text-xs text-slate-500">If it warns that a folder is not on PATH, that is fine: the next command does not need it.</p>
+                    <CommandBox command={installCommand(form.kind)} shell="PowerShell" label="Copy the DataGuard install command" />
+                  </Step>
+                </>
+              ) : (
+                <Step n={1} title="Once: install uv">
+                  <p className="text-xs text-slate-500">
+                    uv fetches Python and DataGuard for you. Skip this if you have it. Paste it into Terminal, then open a new window so it is found.
+                  </p>
+                  <CommandBox command={INSTALL_UV} shell="Terminal" label="Copy the uv install command" />
+                </Step>
+              )}
+              <Step n={os === "windows" ? 3 : 2} title="Check the database">
                 {ready ? (
-                  <CommandBox command={connectCommand(form)} shell={os === "windows" ? "PowerShell or Command Prompt" : "Terminal"} label="Copy the check command" />
+                  <CommandBox command={connectCommand(form, os)} shell={os === "windows" ? "PowerShell" : "Terminal"} label="Copy the check command" />
                 ) : (
                   <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500 ring-1 ring-slate-200 ring-inset">
                     Fill in the host, database name and user name, and your command appears here.
                   </p>
                 )}
               </Step>
-              <Step n={3} title="Type the password when it asks">
+              <Step n={os === "windows" ? 4 : 3} title="Type the password when it asks">
                 <p className="text-sm text-slate-600">The report opens in your browser, and the checks are saved next to it.</p>
                 {ready && (
                   <p className="mt-2 text-xs text-slate-500">
                     Run the same checks again later with{" "}
-                    <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] break-all text-slate-700">{againCommand(form)}</code>
+                    <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] break-all text-slate-700">{againCommand(form, os)}</code>
                   </p>
                 )}
               </Step>

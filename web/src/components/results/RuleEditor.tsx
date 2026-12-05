@@ -1,8 +1,26 @@
 import { useId, useMemo, useState } from "react";
-import { Braces, LoaderCircle, Play, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Braces, LoaderCircle, Play, Plus, RotateCcw, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import { datasetLabel } from "../../lib/analysis";
-import { cloneRules, DATE_FORMATS, KINDS, kindOf, parseAllowed, tidyRules, withKind, type Kind } from "../../lib/ruleEdit";
-import type { Dataset, FieldRules, RulesConfig } from "../../lib/types";
+import {
+  calculationOf,
+  calculationRule,
+  cloneRules,
+  DATE_FORMATS,
+  guessCalculation,
+  KINDS,
+  kindOf,
+  linkKey,
+  linkOf,
+  OPERATORS,
+  parseAllowed,
+  tidyRules,
+  withKind,
+  withLink,
+  type Calculation,
+  type Kind,
+  type Operator,
+} from "../../lib/ruleEdit";
+import type { Dataset, DatasetRules, FieldRules, RowRule, RulesConfig } from "../../lib/types";
 import { Card } from "../ui";
 
 interface Props {
@@ -23,10 +41,11 @@ const control =
 /**
  * Change what DataGuard checks, column by column, and run it again.
  *
- * The form covers the checks a person can reason about one column at a
- * time. Rules that tie files together (this order's customer must exist)
- * need the YAML view; the form passes them through untouched so nothing
- * written there is lost by also using the form.
+ * The form covers what a person can reason about one column at a time,
+ * plus the two rules people ask for most once that works: a column whose
+ * values must exist in another file, and a number that must add up. Rules
+ * it cannot show (a condition on some rows only) need the YAML view; the
+ * form passes them through untouched, so nothing written there is lost.
  */
 export function RuleEditor({ rules, rulesYaml, datasets, onRun, onCancel }: Props) {
   const [mode, setMode] = useState<Mode>("form");
@@ -68,6 +87,8 @@ export function RuleEditor({ rules, rulesYaml, datasets, onRun, onCancel }: Prop
       return next;
     });
 
+  const columnsOf = (name: string) => datasets[name]?.columns ?? Object.keys(draft.datasets[name]?.fields ?? {});
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -92,7 +113,9 @@ export function RuleEditor({ rules, rulesYaml, datasets, onRun, onCancel }: Prop
           ))}
         </div>
         <p className="text-xs text-slate-500">
-          {mode === "form" ? "Switching to the rules file starts from the last run, not these edits." : "For rules that link files together."}
+          {mode === "form"
+            ? "Switching to the rules file starts from the last run, not these edits."
+            : "For anything the form does not cover, such as a rule for some rows only."}
         </p>
       </div>
 
@@ -117,7 +140,8 @@ export function RuleEditor({ rules, rulesYaml, datasets, onRun, onCancel }: Prop
               key={name}
               name={name}
               rules={d}
-              columns={datasets[name]?.columns ?? Object.keys(d.fields ?? {})}
+              columns={columnsOf(name)}
+              others={Object.keys(draft.datasets).length > 1 ? Object.keys(draft.datasets).map((n) => [n, columnsOf(n)] as const) : []}
               onField={(column, change) => setField(name, column, change)}
               onDataset={(change) => setDataset(name, change)}
             />
@@ -165,20 +189,33 @@ function DatasetForm({
   name,
   rules,
   columns,
+  others,
   onField,
   onDataset,
 }: {
   name: string;
-  rules: RulesConfig["datasets"][string];
+  rules: DatasetRules;
   columns: string[];
+  /** Every dataset and its columns, when there is more than one to link to. */
+  others: (readonly [string, string[]])[];
   onField: (column: string, change: (f: FieldRules) => FieldRules) => void;
-  onDataset: (change: Partial<RulesConfig["datasets"][string]>) => void;
+  onDataset: (change: Partial<DatasetRules>) => void;
 }) {
   const keyId = useId();
+  // Rules the form can't show: a row rule with a condition or a fixed value,
+  // a link from a column that isn't in the file. Kept, and counted, so
+  // nobody is surprised to find them in the rules file later.
   const extra = useMemo(
-    () => (rules.relationships?.length ?? 0) + (rules.row_rules?.length ?? 0) + (rules.required_columns?.length ? 1 : 0),
-    [rules],
+    () =>
+      (rules.row_rules ?? []).filter((r) => !calculationOf(r)).length +
+      (rules.relationships ?? []).filter((r) => !columns.includes(r.field) || others.length === 0).length,
+    [rules, columns, others],
   );
+  const rowRules = rules.row_rules ?? [];
+  const setCalculation = (index: number, c: Calculation | null) =>
+    onDataset({
+      row_rules: c === null ? rowRules.filter((_, i) => i !== index) : rowRules.map((r, i) => (i === index ? calculationRule(c, r) : r)),
+    });
 
   return (
     <Card className="overflow-hidden">
@@ -229,6 +266,11 @@ function DatasetForm({
               <th scope="col" className="px-3 py-2.5">Holds</th>
               <th scope="col" className="px-3 py-2.5">Details</th>
               <th scope="col" className="px-3 py-2.5">No stray spaces</th>
+              {others.length > 0 && (
+                <th scope="col" className="px-3 py-2.5">
+                  Must exist in
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -277,6 +319,29 @@ function DatasetForm({
                       className="h-4 w-4 accent-teal-700"
                     />
                   </td>
+                  {others.length > 0 && (
+                    <td className="px-3 py-2.5">
+                      <select
+                        aria-label={`Where every ${column} in ${datasetLabel(name)} must exist`}
+                        value={linkOf(rules, column)}
+                        onChange={(e) => onDataset({ relationships: withLink(rules, column, e.target.value) })}
+                        className={`${control} max-w-56`}
+                      >
+                        <option value="">Not checked</option>
+                        {others.map(([other, otherColumns]) => (
+                          <optgroup key={other} label={datasetLabel(other)}>
+                            {otherColumns
+                              .filter((c) => !(other === name && c === column))
+                              .map((c) => (
+                                <option key={c} value={linkKey(other, c)}>
+                                  {datasetLabel(other)} · {c}
+                                </option>
+                              ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -284,12 +349,107 @@ function DatasetForm({
         </table>
       </div>
 
+      <Calculations
+        dataset={name}
+        columns={columns}
+        rules={rowRules}
+        onChange={setCalculation}
+        onAdd={() => onDataset({ row_rules: [...rowRules, calculationRule(guessCalculation(rules, columns))] })}
+      />
+
       {extra > 0 && (
         <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-          This file also has {extra} {extra === 1 ? "rule" : "rules"} linking it to other files. They're kept as they are; change them in the rules file view.
+          This file also has {extra === 1 ? "one more rule" : `${extra} more rules`} that the form does not show, such as a rule for some rows only.{" "}
+          {extra === 1 ? "It is" : "They are"} kept as {extra === 1 ? "it is" : "they are"}; change them in the rules file view.
         </p>
       )}
     </Card>
+  );
+}
+
+/**
+ * Numbers that must add up on every row: a total that is quantity × price,
+ * a balance that is credit − debit. Each one reads as a sentence, with the
+ * columns and the sign as choices, so there is nothing to type or misspell.
+ */
+function Calculations({
+  dataset,
+  columns,
+  rules,
+  onChange,
+  onAdd,
+}: {
+  dataset: string;
+  columns: string[];
+  rules: RowRule[];
+  onChange: (index: number, c: Calculation | null) => void;
+  onAdd: () => void;
+}) {
+  const shown = rules.map((r, index) => ({ index, calc: calculationOf(r) })).filter((x): x is { index: number; calc: Calculation } => x.calc !== null);
+  const pick = (label: string, value: string, set: (v: string) => void) => (
+    <select aria-label={label} value={value} onChange={(e) => set(e.target.value)} className={`${control} max-w-48`}>
+      {!columns.includes(value) && <option value={value}>{value}</option>}
+      {columns.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <div className="border-t border-slate-100 px-5 py-4">
+      <h4 className="text-sm font-semibold text-slate-800">Calculations</h4>
+      <p className="mt-0.5 text-xs text-slate-500">
+        Check that a number is worked out right on every row, such as a total that must equal quantity × price. Equal means equal to the cent.
+      </p>
+      {shown.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {shown.map(({ index, calc }, n) => {
+            const set = (patch: Partial<Calculation>) => onChange(index, { ...calc, ...patch });
+            const which = `calculation ${n + 1} in ${datasetLabel(dataset)}`;
+            return (
+              <li key={index} className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                {pick(`Column to check, ${which}`, calc.field, (field) => set({ field }))}
+                <span>must equal</span>
+                {pick(`First column, ${which}`, calc.left, (left) => set({ left }))}
+                <select
+                  aria-label={`Sign, ${which}`}
+                  value={calc.op}
+                  onChange={(e) => set({ op: e.target.value as Operator })}
+                  className={control}
+                >
+                  {OPERATORS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label} {o.words}
+                    </option>
+                  ))}
+                </select>
+                {pick(`Second column, ${which}`, calc.right, (right) => set({ right }))}
+                <button
+                  type="button"
+                  onClick={() => onChange(index, null)}
+                  aria-label={`Remove ${which}`}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-700"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <button
+        type="button"
+        onClick={onAdd}
+        disabled={columns.length === 0}
+        aria-label={`Add a calculation to ${datasetLabel(dataset)}`}
+        className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-teal-800 ring-1 ring-teal-200 hover:bg-teal-50 disabled:opacity-50"
+      >
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Add a calculation
+      </button>
+    </div>
   );
 }
 

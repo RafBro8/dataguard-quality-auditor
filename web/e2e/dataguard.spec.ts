@@ -70,6 +70,28 @@ test("changing a check and running again updates the results", async ({ page }) 
   await expect(page.getByText("You've edited these checks.", { exact: false })).toBeVisible();
 });
 
+test("sheets can be linked and totals checked without writing a rules file", async ({ page }) => {
+  // Nothing in bakery.xlsx says its sheets are linked, so out of the box
+  // neither the made-up customer nor the wrong total is flagged.
+  await upload(page, fixture("bakery.xlsx"));
+  await expect(page.getByText("Sheets checked")).toBeVisible();
+  await openChecks(page);
+  await page.getByRole("button", { name: "Edit or add checks" }).click();
+
+  const link = page.getByLabel(/Where every customer_id in .*orders must exist/i);
+  const customers = await link.locator("option", { hasText: /customers · customer_id/i }).getAttribute("value");
+  await link.selectOption(customers!);
+  // The first guess is the usual one: line_total from quantity and unit_price.
+  await page.getByRole("button", { name: /Add a calculation to .*orders/i }).click();
+  await expect(page.getByLabel(/Column to check, calculation 1 in .*orders/i)).toHaveValue("line_total");
+  await expect(page.getByLabel(/Sign, calculation 1/)).toHaveValue("*");
+  await page.getByRole("button", { name: "Run with these checks" }).click();
+
+  await expect(page.getByText(/Your change: 2 more problems/)).toBeVisible();
+  await expect(page.getByText("line_total equals quantity × unit_price, to the cent.")).toBeVisible();
+  await expect(page.getByText(/Every customer_id points to a real row in .*customers \(by customer_id\)\./i)).toBeVisible();
+});
+
 test("a mistake in the rules is explained, not crashed on", async ({ page }) => {
   await upload(page, CSV);
   await problems(page, 10);
@@ -210,10 +232,16 @@ test("the database section writes the command, and nothing typed leaves the page
   await section.getByLabel("Tables (optional)").fill("orders, customers");
   await section.getByLabel(/encrypted connection/).check();
 
+  await section.getByRole("tab", { name: "Mac or Linux" }).click();
   await expect(section.getByText(/python -m dataguard connect/)).toContainText(
     '"mysql://auditor@db.acme-internal.test/orders_live?ssl-mode=REQUIRED" --tables orders,customers',
   );
   await expect(section.getByText(/dataguard-quality-auditor\[mysql\]/).first()).toBeVisible();
+  // Windows uses python.org's Python, which Smart App Control lets run.
+  await section.getByRole("tab", { name: "Windows" }).click();
+  await expect(section.getByText("winget install -e --id Python.Python.3.12")).toBeVisible();
+  await expect(section.getByText('py -m pip install --user "dataguard-quality-auditor[mysql]"')).toBeVisible();
+  await expect(section.getByText(/^py -m dataguard connect "mysql:/)).toBeVisible();
   // A table name that would break the command is flagged, and no command is offered.
   await section.getByLabel("Tables (optional)").fill("orders; drop table x");
   await expect(section.getByText(/is not a table name/)).toBeVisible();
