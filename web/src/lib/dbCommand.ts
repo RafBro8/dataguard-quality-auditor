@@ -27,13 +27,8 @@ export const DB_KINDS: Record<DbKind, { label: string; port: number; extra: stri
   mysql: { label: "MySQL, MariaDB", port: 3306, extra: "mysql", sslQuery: "ssl-mode=REQUIRED" },
 };
 
-/**
- * Where uvx gets DataGuard. Until it's published on PyPI, the latest code
- * from GitHub as a zip, which needs no git on the visitor's machine.
- */
-export const PACKAGE_SOURCE = "https://github.com/RafBro8/dataguard-quality-auditor/archive/refs/heads/main.zip";
-
-export const packageSpec = (kind: DbKind) => `dataguard-quality-auditor[${DB_KINDS[kind].extra}] @ ${PACKAGE_SOURCE}`;
+/** What uvx fetches from PyPI: DataGuard with the right database driver. */
+export const packageSpec = (kind: DbKind) => `dataguard-quality-auditor[${DB_KINDS[kind].extra}]`;
 
 export const INSTALL_UV: Record<Os, string> = {
   windows: 'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"',

@@ -27,7 +27,7 @@ describe("the database command", () => {
     expect(connectCommand(form({ tables: "customers, orders" }))).toBe(
       `uvx --from "${packageSpec("postgresql")}" python -m dataguard connect "postgresql://reader@db.example.com/shop" --tables customers,orders`,
     );
-    expect(packageSpec("mysql")).toMatch(/^dataguard-quality-auditor\[mysql\] @ https:\/\//);
+    expect(packageSpec("mysql")).toBe("dataguard-quality-auditor[mysql]");
   });
 
   it("names the rules file the way dataguard connect will", () => {

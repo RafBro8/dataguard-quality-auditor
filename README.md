@@ -59,6 +59,14 @@ A 100,000-row export (8 MB) takes about eight seconds in the browser.
 
 ## Command line
 
+Install it from PyPI:
+
+```bash
+pip install "dataguard-quality-auditor[excel]"     # drop [excel] if you only check CSV
+```
+
+To run the sample below, clone the repository, which holds the sample data and rules:
+
 ```bash
 git clone https://github.com/RafBro8/dataguard-quality-auditor.git
 cd dataguard-quality-auditor
@@ -183,7 +191,7 @@ website can't: a browser can't open a database connection, and a server in betwe
 hold your password. To check a table on the website, export it to CSV, JSON or SQLite first.
 
 ```bash
-pip install -e ".[postgres]"        # or ".[mysql]"
+pip install "dataguard-quality-auditor[postgres]"   # or [mysql]
 dataguard connect postgresql://reader@db.example.com/shop
 ```
 
@@ -191,7 +199,7 @@ Or with nothing installed but [uv](https://docs.astral.sh/uv/), which fetches Py
 itself. The website's **Databases** section writes this command for your database:
 
 ```bash
-uvx --from "dataguard-quality-auditor[postgres] @ https://github.com/RafBro8/dataguard-quality-auditor/archive/refs/heads/main.zip" python -m dataguard connect "postgresql://reader@db.example.com/shop"
+uvx --from "dataguard-quality-auditor[postgres]" python -m dataguard connect "postgresql://reader@db.example.com/shop"
 ```
 
 `python -m dataguard` is the same as `dataguard`, for computers whose security policy only lets
@@ -268,7 +276,7 @@ How it reads:
 ## In CI
 
 ```yaml
-- run: pip install "dataguard-quality-auditor[excel] @ git+https://github.com/RafBro8/dataguard-quality-auditor"
+- run: pip install "dataguard-quality-auditor[excel]"
 - run: dataguard validate --config rules/my-data.yml --report-dir reports --fail-under 95
 ```
 
